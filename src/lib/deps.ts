@@ -2,7 +2,7 @@
 
 import type { Deps } from "./engine";
 import { ImapInbox, SmtpMailer } from "./mail";
-import { makeLlmParser } from "./parse";
+import { makeGeminiParser, makeLlmParser, makeOpenRouterParser } from "./parse";
 import { makeSheetPusher } from "./sheets";
 import { PostgresStore } from "./store-postgres";
 
@@ -27,7 +27,7 @@ export function configStatus(): ConfigStatus {
   const database = need(["DATABASE_URL"]);
   const smtp = need(["SMTP_HOST", "SMTP_USER", "SMTP_PASS"]);
   const imap = need(["IMAP_HOST", "IMAP_USER", "IMAP_PASS"]);
-  const llm = !!env("ANTHROPIC_API_KEY");
+  const llm = !!env("ANTHROPIC_API_KEY") || !!env("GEMINI_API_KEY") || !!env("OPENROUTER_API_KEY");
   const sheet = !!env("SHEETS_WEBHOOK_URL") && !!env("SHEETS_WEBHOOK_TOKEN");
   return { database, smtp, imap, llm, sheet, missing };
 }
@@ -57,7 +57,14 @@ export async function getDeps(): Promise<Deps> {
         pass: env("IMAP_PASS"),
       })
     : null;
-  const parser = c.llm ? makeLlmParser(env("ANTHROPIC_API_KEY"), env("ANTHROPIC_MODEL") || "claude-haiku-5-5") : null;
+  // First configured provider wins: Gemini (Google), OpenRouter, Claude; else keyword rules only.
+  const parser = env("GEMINI_API_KEY")
+    ? makeGeminiParser(env("GEMINI_API_KEY"), env("GEMINI_MODEL") || "gemini-2.5-flash")
+    : env("OPENROUTER_API_KEY")
+      ? makeOpenRouterParser(env("OPENROUTER_API_KEY"), env("OPENROUTER_MODEL") || "google/gemini-2.5-flash")
+      : env("ANTHROPIC_API_KEY")
+      ? makeLlmParser(env("ANTHROPIC_API_KEY"), env("ANTHROPIC_MODEL") || "claude-haiku-5-5")
+      : null;
   const sheet = c.sheet ? makeSheetPusher(env("SHEETS_WEBHOOK_URL"), env("SHEETS_WEBHOOK_TOKEN")) : null;
   return { store, mailer, inbox, parser, sheet };
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { stripQuoted } from "@/lib/mailtext";
-import { understandReply } from "@/lib/parse";
+import { makeGeminiParser, makeOpenRouterParser, understandReply } from "@/lib/parse";
 import { normaliseDietary } from "@/lib/report";
 
 // Golden set for the keyword fallback (used when no LLM key is set or the LLM fails).
@@ -69,6 +69,70 @@ describe("keyword reply parser", () => {
       source: "llm",
     }));
     expect(p.intent).toBe("unclear");
+  });
+});
+
+describe("Gemini parser", () => {
+  it("sends the reply with a JSON schema and maps the answer", async () => {
+    const calls: { url: string; init: RequestInit }[] = [];
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async (url: string, init: RequestInit) => {
+      calls.push({ url, init });
+      const answer = {
+        intent: "yes",
+        plus_ones: 3,
+        plus_ones_ambiguous: false,
+        plus_ones_stated: true,
+        dietary: [
+          { who: "plus_one", requirement: "Nut allergy" },
+          { who: "plus_one", requirement: "Nut allergy" },
+        ],
+        opt_out: false,
+        confidence: 0.95,
+      };
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(answer) }] } }] }));
+    }) as typeof fetch;
+    try {
+      const p = await understandReply("Yes, with my wife and two kids; both kids are allergic to nuts", makeGeminiParser("test-key", "gemini-2.5-flash"));
+      expect(p).toMatchObject({ intent: "yes", plusOnes: 3, source: "llm" });
+      expect(p.dietary).toHaveLength(2);
+      expect(calls[0].url).toContain("models/gemini-2.5-flash:generateContent");
+      expect((calls[0].init.headers as Record<string, string>)["x-goog-api-key"]).toBe("test-key");
+      const body = JSON.parse(String(calls[0].init.body));
+      expect(body.generationConfig.responseMimeType).toBe("application/json");
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+
+  it("OpenRouter: sends a JSON-schema request and maps the answer", async () => {
+    const realFetch = globalThis.fetch;
+    let sent: { url: string; init: RequestInit } | null = null;
+    globalThis.fetch = (async (url: string, init: RequestInit) => {
+      sent = { url, init };
+      const answer = { intent: "yes", plus_ones: 2, plus_ones_ambiguous: false, plus_ones_stated: true, dietary: [], opt_out: false, confidence: 0.9 };
+      return new Response(JSON.stringify({ choices: [{ message: { content: "```json\n" + JSON.stringify(answer) + "\n```" } }] }));
+    }) as typeof fetch;
+    try {
+      const p = await understandReply("Guests I'm bringing: 2", makeOpenRouterParser("sk-or-test", "google/gemini-2.5-flash"));
+      expect(p).toMatchObject({ intent: "yes", plusOnes: 2, source: "llm" });
+      expect(sent!.url).toBe("https://openrouter.ai/api/v1/chat/completions");
+      expect((sent!.init.headers as Record<string, string>).Authorization).toBe("Bearer sk-or-test");
+      expect(JSON.parse(String(sent!.init.body)).model).toBe("google/gemini-2.5-flash");
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+
+  it("falls back to keywords when Gemini errors", async () => {
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async () => new Response("quota exceeded", { status: 429 })) as typeof fetch;
+    try {
+      const p = await understandReply("Yes, coming with my husband", makeGeminiParser("k", "gemini-2.5-flash"));
+      expect(p).toMatchObject({ intent: "yes", plusOnes: 1, source: "keywords" });
+    } finally {
+      globalThis.fetch = realFetch;
+    }
   });
 });
 
