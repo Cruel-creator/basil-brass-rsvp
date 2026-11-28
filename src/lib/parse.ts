@@ -185,7 +185,8 @@ export function makeGeminiParser(apiKey: string, model: string): ReplyParser {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
   return async (text: string) => {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 20_000);
+    // Gemini occasionally takes 20s+; anything slower falls back to keyword rules.
+    const timer = setTimeout(() => ctrl.abort(), 30_000);
     try {
       const res = await fetch(url, {
         method: "POST",

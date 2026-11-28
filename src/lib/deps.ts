@@ -59,9 +59,9 @@ export async function getDeps(): Promise<Deps> {
     : null;
   // First configured provider wins: Gemini (Google), OpenRouter, Claude; else keyword rules only.
   const parser = env("GEMINI_API_KEY")
-    ? makeGeminiParser(env("GEMINI_API_KEY"), env("GEMINI_MODEL") || "gemini-2.5-flash")
+    ? makeGeminiParser(env("GEMINI_API_KEY"), env("GEMINI_MODEL") || "gemini-3.8-flash")
     : env("OPENROUTER_API_KEY")
-      ? makeOpenRouterParser(env("OPENROUTER_API_KEY"), env("OPENROUTER_MODEL") || "google/gemini-2.5-flash")
+      ? makeOpenRouterParser(env("OPENROUTER_API_KEY"), env("OPENROUTER_MODEL") || "google/gemini-3.8-flash")
       : env("ANTHROPIC_API_KEY")
       ? makeLlmParser(env("ANTHROPIC_API_KEY"), env("ANTHROPIC_MODEL") || "claude-haiku-5-5")
       : null;
