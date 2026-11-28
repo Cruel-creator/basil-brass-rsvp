@@ -34,16 +34,34 @@ export interface SeatParty {
   status: "seated" | "waitlisted";
 }
 
-const firstName = (g: GuestRow) => g.name.split(/\s+/)[0] || g.guestCode;
+/**
+ * What the screen calls each guest: their first name, or the full name when two
+ * guests share a first name. Guest IDs stay in emails and the host's report only.
+ */
+function displayNames(guests: GuestRow[]): Map<string, string> {
+  const first = (g: GuestRow) => g.name.trim().split(/\s+/)[0] || g.guestCode;
+  const counts = new Map<string, number>();
+  for (const g of guests) counts.set(first(g).toLowerCase(), (counts.get(first(g).toLowerCase()) ?? 0) + 1);
+  return new Map(guests.map((g) => [g.id, (counts.get(first(g).toLowerCase()) ?? 0) > 1 ? g.name.trim() : first(g)]));
+}
+
+/** Replaces guest IDs (G001) inside engine notes with the names shown on screen. */
+function nameCodes(text: string, guests: GuestRow[], names: Map<string, string>): string {
+  if (!guests.length) return text;
+  const byCode = new Map(guests.map((g) => [g.guestCode, names.get(g.id) ?? g.guestCode]));
+  const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const re = new RegExp(`(?<![\\w-])(${[...byCode.keys()].map(esc).join("|")})(?![\\w-])`, "g");
+  return text.replace(re, (m) => byCode.get(m) ?? m);
+}
 
 /** Who gets a seat, in the order seats are handed out. Before close it is a live projection. */
-function seatPlan(guests: GuestRow[], capacity: number, closed: boolean): SeatParty[] {
+function seatPlan(guests: GuestRow[], capacity: number, closed: boolean, names: Map<string, string>): SeatParty[] {
   const projected = new Map(allocateSeats(guests, capacity).map((a) => [a.guestId, a.finalStatus]));
   return seatingOrder(guests).map((g) => {
     const status = closed ? g.finalStatus : projected.get(g.id);
     return {
       guestCode: g.guestCode,
-      firstName: firstName(g),
+      firstName: names.get(g.id) ?? g.name,
       vip: g.vip,
       seats: 1 + Math.max(0, g.plusOnes),
       status: status === "ATTENDING" ? "seated" : "waitlisted",
@@ -51,20 +69,19 @@ function seatPlan(guests: GuestRow[], capacity: number, closed: boolean): SeatPa
   });
 }
 
-function cleanNote(note: string | null): { text: string; reader: string | null } {
-  if (!note) return { text: "", reader: null };
-  const m = note.match(/\s*\[(llm|keywords), confidence [\d.]+\]\s*$/);
-  const reader = m ? (m[1] === "llm" ? "read by AI" : "read by keyword rules") : null;
+/** Turns an engine note ("G001: YES, party of 4 [llm, confidence 1.00]") into "Coming, party of 4". */
+function cleanNote(note: string | null): string {
+  if (!note) return "";
   const text = note
     .replace(/\s*\[(llm|keywords), confidence [\d.]+\]\s*$/, "")
-    .replace(/^G\d+[^:]*:\s*/, "")
+    .replace(/^[^:]+:\s*/, "")
     .replace(/\bYES\b/g, "coming");
-  return { text: text.charAt(0).toUpperCase() + text.slice(1), reader };
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-function buildTimeline(b: EventBundle): TimelineItem[] {
+function buildTimeline(b: EventBundle, names: Map<string, string>): TimelineItem[] {
   const { event, guests, outbox, inbound } = b;
-  const code = new Map(guests.map((g) => [g.id, g.guestCode]));
+  const code = names;
   const items: TimelineItem[] = [];
   const sent = outbox.filter((o) => o.status === "SENT" && o.sentAt) as (OutboxRow & { sentAt: string })[];
 
@@ -118,7 +135,7 @@ function buildTimeline(b: EventBundle): TimelineItem[] {
       continue;
     }
     const intent = i.classification?.intent;
-    const { text, reader } = cleanNote(i.note);
+    const text = cleanNote(i.note);
     const tone: TimelineTone = /declined|not attending|still unclear/i.test(text)
       ? "bad"
       : intent === "yes" || /\bcoming\b/i.test(text)
@@ -130,7 +147,7 @@ function buildTimeline(b: EventBundle): TimelineItem[] {
       tone,
       icon: "reply",
       title: `${who} replied`,
-      detail: [text, reader].filter(Boolean).join(" · "),
+      detail: text || undefined,
     });
   }
 
@@ -148,7 +165,8 @@ export function eventView(b: EventBundle) {
   const { event, guests, outbox } = b;
   const closed = event.status === "CLOSED";
   const final = outbox.find((o) => o.kind === "FINAL");
-  const plan = seatPlan(guests, event.capacity, closed);
+  const names = displayNames(guests);
+  const plan = seatPlan(guests, event.capacity, closed, names);
   const seated = plan.filter((p) => p.status === "seated").reduce((s, p) => s + p.seats, 0);
   const ordered = [...guests].sort((a, b) => a.rosterOrder - b.rosterOrder);
 
@@ -178,10 +196,11 @@ export function eventView(b: EventBundle) {
       emailsPending: outbox.filter((o) => o.status === "PENDING").length,
     },
     seatPlan: plan,
-    timeline: buildTimeline(b),
+    timeline: buildTimeline(b, names),
     guests: ordered.map((g) => ({
       guestCode: g.guestCode,
       name: g.name,
+      displayName: names.get(g.id) ?? g.name,
       email: maskEmail(g.email),
       vip: g.vip,
       rsvp: g.rsvp,
@@ -198,9 +217,15 @@ export function eventView(b: EventBundle) {
     report: closed
       ? {
           total: seated,
-          rows: ordered.map((g) => ({ guestCode: g.guestCode, status: g.finalStatus ?? "NO_REPLY", count: g.finalCount ?? 0 })),
+          rows: ordered.map((g) => ({
+            guestCode: g.guestCode,
+            name: names.get(g.id) ?? g.name,
+            vip: g.vip,
+            status: g.finalStatus ?? "NO_REPLY",
+            count: g.finalCount ?? 0,
+          })),
           dietary: [...dietaryCounts(ordered)].map(([label, count]) => ({ label, count })),
-          notes: [...event.warnings, ...event.notes],
+          notes: [...event.warnings, ...event.notes].map((n) => nameCodes(n, guests, names)),
           email: final ? { subject: final.subject, body: final.body, status: final.status, sentAt: final.sentAt } : null,
         }
       : null,

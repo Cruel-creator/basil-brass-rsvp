@@ -96,7 +96,7 @@ export function SeatMap({ plan, capacity, closed }: { plan: SeatParty[]; capacit
             transition={{ type: "spring", duration: 0.45, bounce: 0, delay: Math.min(i * 0.012, 0.6) }}
             onMouseEnter={() => setHover(s.party.guestCode)}
             onMouseLeave={() => setHover(null)}
-            title={`${s.party.guestCode} · ${s.party.firstName}${s.party.vip ? " (VIP)" : ""}`}
+            title={`${s.party.firstName}${s.party.vip ? " (VIP)" : ""}`}
             className={cn(
               seatSize,
               "rounded-[5px] transition-[opacity,box-shadow] duration-150",
@@ -118,7 +118,7 @@ export function SeatMap({ plan, capacity, closed }: { plan: SeatParty[]; capacit
             {waitlisted.map((s) => (
               <span
                 key={s.key}
-                title={`${s.party.guestCode} · ${s.party.firstName} (waitlisted)`}
+                title={`${s.party.firstName} (waitlisted)`}
                 onMouseEnter={() => setHover(s.party.guestCode)}
                 onMouseLeave={() => setHover(null)}
                 className={cn(
@@ -149,8 +149,7 @@ export function SeatMap({ plan, capacity, closed }: { plan: SeatParty[]; capacit
                 )}
               >
                 <span className="text-ink-subtle tnum">{i + 1}</span>
-                <span className="font-mono font-medium">{p.guestCode}</span>
-                <span>{p.firstName}</span>
+                <span className="font-medium">{p.firstName}</span>
                 {p.vip && <Star size={12} weight="fill" className="text-brass-bright" aria-label="VIP" />}
                 <span className="text-ink-subtle tnum">×{p.seats}</span>
               </button>
@@ -292,7 +291,12 @@ export function ReportCard({ report, capacity }: { report: NonNullable<EventView
             <tbody>
               {report.rows.map((r) => (
                 <tr key={r.guestCode} className="border-b border-hairline last:border-0">
-                  <td className="py-2 pr-3 font-mono font-medium">{r.guestCode}</td>
+                  <td className="py-2 pr-3 font-medium">
+                    <span className="inline-flex items-center gap-1.5">
+                      {r.name}
+                      {r.vip && <Star size={11} weight="fill" className="text-brass-bright" aria-label="VIP" />}
+                    </span>
+                  </td>
                   <td className="py-2 pr-3"><StatusChip status={r.status} /></td>
                   <td className="py-2 text-right font-medium tnum">{r.count}</td>
                 </tr>
@@ -393,7 +397,6 @@ export function GuestTable({ guests, closed }: { guests: EventView["guests"]; cl
               <tr key={g.guestCode} className="border-b border-hairline transition-[background-color] duration-150 last:border-0 hover:bg-canvas">
                 <td className="px-5 py-3 sm:pl-6">
                   <div className="flex items-center gap-2">
-                    <span className="font-mono text-[12.5px] font-medium text-ink-muted">{g.guestCode}</span>
                     <span className="font-medium text-ink">{g.name}</span>
                     {g.vip && (
                       <span className="inline-flex h-5 items-center gap-1 rounded-sm bg-brass-soft px-1.5 text-[11px] font-semibold text-brass">

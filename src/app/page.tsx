@@ -47,8 +47,7 @@ export default async function Home() {
           Need the format?{" "}
           <a href="/api/template" className="font-medium text-basil underline hover:text-basil-strong">
             Download the Excel template
-          </a>{" "}
-          · Reply reading: {cfg.llm ? "AI, with keyword rules as a fallback" : "keyword rules"}
+          </a>
         </p>
       </section>
 
@@ -72,10 +71,9 @@ export default async function Home() {
               <li key={e.id}>
                 <Link
                   href={`/events/${e.id}`}
-                  className="group grid grid-cols-[auto_1fr_auto] items-center gap-x-4 gap-y-1 px-4 py-3.5 no-underline transition-[background-color] duration-150 hover:bg-canvas sm:grid-cols-[88px_1fr_auto_auto] sm:px-5"
+                  className="group grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 px-4 py-3.5 no-underline transition-[background-color] duration-150 hover:bg-canvas sm:grid-cols-[1fr_auto_auto] sm:px-5"
                 >
-                  <span className="font-mono text-[13px] font-medium text-ink">{e.eventCode}</span>
-                  <span className="truncate text-[14px] text-ink">{e.name}</span>
+                  <span className="truncate text-[14px] font-medium text-ink">{e.name}</span>
                   <span className="hidden text-[13px] text-ink-subtle tnum sm:block">
                     {e.status === "CLOSED" ? "Closed " : "Closes "}
                     {fmtIst(e.closedAt ?? e.closesAt)}

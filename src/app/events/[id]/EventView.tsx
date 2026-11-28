@@ -123,7 +123,6 @@ export default function EventView({ id }: { id: string }) {
       <header className="mt-5 flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2.5">
-            <span className="rounded-sm bg-sunken px-1.5 py-0.5 font-mono text-[12.5px] font-medium text-ink-muted">{e.eventCode}</span>
             <StatusChip status={e.status} />
           </div>
           <h1 className="mt-3 text-[32px] font-semibold leading-[1.1] tracking-[-0.03em] sm:text-[40px]">{e.name}</h1>
