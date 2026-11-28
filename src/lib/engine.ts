@@ -227,6 +227,15 @@ async function ingestInbox(deps: Deps, now: Date): Promise<number> {
     let n = 0;
     for (const m of mails) {
       const row = await routeMail(deps, m);
+      if (!row.guestId) {
+        // Not from a guest (e.g. the mailbox owner's other mail): keep only the
+        // Message-ID so it is never read twice. Never store its sender, subject or body.
+        row.fromEmail = "";
+        row.subject = "";
+        row.bodyText = "";
+        row.processed = true;
+        row.note = "not from a guest on a running event; ignored and not stored";
+      }
       if (await deps.store.insertInbound(row)) n++;
     }
     return n;

@@ -296,6 +296,9 @@ describe("full run", () => {
     h.reply("stranger@else.test", "Yes, coming with 3 friends");
     await tick(h.deps);
     expect([...h.store.guests.values()][0].replied).toBe(false);
+    // Nothing about a non-guest message is kept besides its Message-ID.
+    const stored = [...h.store.inbound.values()][0];
+    expect(stored).toMatchObject({ fromEmail: "", subject: "", bodyText: "", processed: true });
   });
 
   it("refuses a second upload of an event that is still running", async () => {
