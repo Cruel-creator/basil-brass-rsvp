@@ -21,5 +21,10 @@ BUILD_SPEC.md
 .env*
 !.env.example
 
-# Apps Script copy with the real token (never commit)
-*.local.gs
+
+# design references (third-party, local only)
+.design/
+
+# design review captures (local only)
+.impeccable/
+.playwright-cli/

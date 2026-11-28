@@ -1,24 +1,42 @@
 import type { Metadata } from "next";
+import { Geist, Geist_Mono } from "next/font/google";
+import Link from "next/link";
+import { Mark } from "@/components/Mark";
 import "./globals.css";
 
+const sans = Geist({ subsets: ["latin"], variable: "--font-geist-sans", display: "swap" });
+const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono", display: "swap" });
+
 export const metadata: Metadata = {
-  title: "Basil & Brass — Headcount",
-  description: "Upload a guest list, get a reliable headcount and dietary summary back.",
+  title: { default: "Basil & Brass · Headcount", template: "%s · Basil & Brass" },
+  description: "Upload a guest list. Get a headcount you can trust, with a dietary summary, without chasing a single guest.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
-      <body>
-        <header className="top">
-          <a href="/" className="brand">
-            <span className="mark" aria-hidden>
-              B&amp;B
-            </span>
-            Basil &amp; Brass <span className="muted">Headcount</span>
-          </a>
+    <html lang="en" className={`${sans.variable} ${mono.variable}`}>
+      <body className="min-h-dvh">
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2"
+        >
+          Skip to content
+        </a>
+        <header className="sticky top-0 z-30 border-b border-hairline bg-canvas/85 backdrop-blur-md">
+          <div className="mx-auto flex h-14 max-w-[1200px] items-center justify-between px-4 sm:px-6">
+            <Link href="/" className="flex items-center gap-2.5 rounded-md text-[15px] font-semibold tracking-[-0.01em] text-ink no-underline">
+              <Mark />
+              Basil &amp; Brass
+              <span className="hidden font-normal text-ink-subtle sm:inline">Headcount</span>
+            </Link>
+            <Link href="/" className="btn btn-quiet min-h-9 px-3 text-[13px]">
+              New event
+            </Link>
+          </div>
         </header>
-        <main className="wrap">{children}</main>
+        <main id="main" className="mx-auto max-w-[1200px] px-4 pb-24 pt-8 sm:px-6 sm:pt-12">
+          {children}
+        </main>
       </body>
     </html>
   );

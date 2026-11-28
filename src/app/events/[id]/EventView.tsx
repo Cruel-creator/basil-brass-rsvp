@@ -1,35 +1,62 @@
 "use client";
 
+import { ArrowLeft, ArrowsClockwise, WarningCircle } from "@phosphor-icons/react";
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { TextShimmer } from "@/components/motion-primitives/text-shimmer";
+import { StatusChip } from "@/components/StatusChip";
 import type { EventView as View } from "@/lib/view";
+import { GuestTable, ReportCard, SeatMap, Timeline, fmtTime } from "./parts";
 
 type Data = (View & { ok: true }) | { ok: false; error: string };
 
-const fmt = (iso: string | null) =>
-  iso
-    ? new Intl.DateTimeFormat("en-IN", {
-        timeZone: "Asia/Kolkata",
-        hour: "numeric",
-        minute: "2-digit",
-        second: "2-digit",
-        day: "numeric",
-        month: "short",
-        hour12: true,
-      }).format(new Date(iso))
-    : "—";
-
-function countdown(to: string | null, now: number) {
-  if (!to) return "starts when the first invite is sent";
+function Countdown({ to }: { to: string | null }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  if (!to) return <span>starts with the first invitation</span>;
   const ms = Date.parse(to) - now;
-  if (ms <= 0) return "closing…";
+  if (ms <= 0) return <span className="font-medium text-ink">closing now</span>;
   const m = Math.floor(ms / 60000);
   const s = Math.floor((ms % 60000) / 1000);
-  return `${m}m ${String(s).padStart(2, "0")}s left`;
+  return (
+    <span className="font-medium text-ink tnum">
+      {m}:{String(s).padStart(2, "0")} left
+    </span>
+  );
+}
+
+function Skeleton() {
+  const bar = "rounded-md bg-hairline animate-skeleton";
+  return (
+    <div aria-busy="true" aria-label="Loading event">
+      <div className={`${bar} h-4 w-24`} />
+      <div className={`${bar} mt-5 h-10 w-80 max-w-full`} />
+      <div className={`${bar} mt-3 h-4 w-[28rem] max-w-full`} />
+      <div className="mt-10 grid gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+        <div className="panel h-72 p-6">
+          <div className={`${bar} h-4 w-40`} />
+          <div className="mt-8 flex flex-wrap gap-1">
+            {Array.from({ length: 24 }).map((_, i) => (
+              <span key={i} className="size-[22px] rounded-[5px] bg-sunken" />
+            ))}
+          </div>
+        </div>
+        <div className="panel h-72 p-6">
+          <div className={`${bar} h-4 w-32`} />
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className={`${bar} mt-6 h-3.5 w-full`} />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export default function EventView({ id }: { id: string }) {
   const [data, setData] = useState<Data | null>(null);
-  const [now, setNow] = useState(Date.now());
   const [ticking, setTicking] = useState(false);
   const [lastTick, setLastTick] = useState<string | null>(null);
 
@@ -38,7 +65,7 @@ export default function EventView({ id }: { id: string }) {
       const r = await fetch(`/api/events/${id}`, { cache: "no-store" });
       setData(await r.json());
     } catch {
-      setData({ ok: false, error: "Could not reach the server." });
+      setData((d) => (d && d.ok ? d : { ok: false, error: "Couldn't reach the server. Retrying…" }));
     }
   }, [id]);
 
@@ -47,9 +74,10 @@ export default function EventView({ id }: { id: string }) {
     try {
       const r = await fetch("/api/tick", { method: "POST" });
       const j = await r.json().catch(() => null);
-      setLastTick(j?.ok ? `Checked inbox & sent ${j.events?.reduce((s: number, e: { sent: number }) => s + e.sent, 0) ?? 0} email(s)` : j?.error ?? "Tick failed");
+      const sent = j?.events?.reduce((s: number, e: { sent: number }) => s + (e.sent ?? 0), 0) ?? 0;
+      setLastTick(j?.ok ? `Checked ${fmtTime(new Date().toISOString())} · ${j.ingested ?? 0} new repl${j.ingested === 1 ? "y" : "ies"}, ${sent} sent` : j?.error ?? "Check failed");
     } catch {
-      setLastTick("Tick failed (network)");
+      setLastTick("Check failed (network)");
     } finally {
       setTicking(false);
       load();
@@ -59,15 +87,10 @@ export default function EventView({ id }: { id: string }) {
   useEffect(() => {
     load();
     const poll = setInterval(load, 10_000);
-    const clock = setInterval(() => setNow(Date.now()), 1000);
-    return () => {
-      clearInterval(poll);
-      clearInterval(clock);
-    };
+    return () => clearInterval(poll);
   }, [load]);
 
-  // While the page is open and the event is running, nudge the engine every 30s
-  // (the external cron is the primary driver; this is a backup).
+  // The external cron drives the engine every minute; an open page nudges it too.
   const running = data?.ok && data.event.status === "RUNNING";
   useEffect(() => {
     if (!running) return;
@@ -75,183 +98,86 @@ export default function EventView({ id }: { id: string }) {
     return () => clearInterval(t);
   }, [running, runTick]);
 
-  if (!data) return <p className="small">Loading…</p>;
+  if (!data) return <Skeleton />;
   if (!data.ok)
     return (
-      <div className="alert err">
-        {data.error} <a href="/">Back to upload</a>
+      <div className="mx-auto max-w-md py-16 text-center">
+        <WarningCircle size={32} className="mx-auto text-ink-subtle" aria-hidden />
+        <h1 className="mt-4 text-[22px] font-semibold tracking-[-0.02em]">We couldn&apos;t open this event</h1>
+        <p className="mt-2 text-[14px] text-ink-muted">{data.error}</p>
+        <Link href="/" className="btn btn-quiet mt-6">
+          <ArrowLeft size={14} aria-hidden /> Back to upload
+        </Link>
       </div>
     );
 
-  const { event: e, stats, guests, outbox, inbound, finalReport } = data;
-  const pct = Math.min(100, Math.round((stats.yesSeats / Math.max(1, e.capacity)) * 100));
+  const { event: e, stats, seatPlan, timeline, guests, report } = data;
+  const closed = e.status === "CLOSED";
 
   return (
-    <>
-      <div className="row" style={{ justifyContent: "space-between", marginBottom: 6 }}>
-        <h1>
-          [{e.eventCode}] {e.name}
-        </h1>
-        <span className={`pill ${e.status}`}>{e.status}</span>
-      </div>
-      <p className="lead">
-        Host {e.hostEmail} · reminders every {e.gapMin} min (max 2) · window {e.windowMin} min ·{" "}
-        {e.status === "RUNNING" ? (
-          <b>RSVPs close {fmt(e.closesAt)} ({countdown(e.closesAt, now)})</b>
-        ) : (
-          <b>Closed {fmt(e.closedAt)}</b>
-        )}
-      </p>
+    <div>
+      <Link href="/" className="inline-flex items-center gap-1.5 rounded-md text-[13px] font-medium text-ink-subtle no-underline hover:text-ink">
+        <ArrowLeft size={14} aria-hidden /> All events
+      </Link>
 
-      {e.warnings.length > 0 && (
-        <div className="alert warn">
-          <ul>
-            {e.warnings.map((w, i) => (
-              <li key={i}>{w}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      <div className="stats">
-        <div className="stat">
-          <span>{e.status === "CLOSED" ? "Final headcount" : "Seats requested"}</span>
-          <b>
-            {stats.yesSeats} / {e.capacity}
-          </b>
-          <div className="bar">
-            <i style={{ width: `${pct}%` }} />
+      <header className="mt-5 flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="rounded-sm bg-sunken px-1.5 py-0.5 font-mono text-[12.5px] font-medium text-ink-muted">{e.eventCode}</span>
+            <StatusChip status={e.status} />
           </div>
-        </div>
-        <div className="stat">
-          <span>Guests replied</span>
-          <b>
-            {stats.replied} / {stats.guests}
-          </b>
-        </div>
-        <div className="stat">
-          <span>Emails sent</span>
-          <b>{stats.emailsSent}</b>
-        </div>
-        <div className="stat">
-          <span>Emails queued</span>
-          <b>{stats.emailsPending}</b>
-        </div>
-      </div>
-
-      <div className="row" style={{ marginBottom: 18 }}>
-        <button className="btn ghost" onClick={runTick} disabled={ticking}>
-          {ticking ? "Checking…" : "Check inbox & send now"}
-        </button>
-        {lastTick && <span className="small">{lastTick}</span>}
-      </div>
-
-      {finalReport && (
-        <div className="card">
-          <h2>
-            {finalReport.subject}{" "}
-            <span className={`pill ${finalReport.status}`}>{finalReport.status === "SENT" ? `emailed ${fmt(finalReport.sentAt)}` : finalReport.status}</span>
-          </h2>
-          <pre className="report">{finalReport.body}</pre>
-          <p className="small" style={{ marginTop: 10 }}>
-            {e.sheetSyncedAt
-              ? `Copied to the Google Sheet at ${fmt(e.sheetSyncedAt)}.`
-              : e.sheetError
-                ? `Google Sheet not updated yet (retrying every minute): ${e.sheetError}`
-                : "Google Sheet export is not set up."}
+          <h1 className="mt-3 text-[32px] font-semibold leading-[1.1] tracking-[-0.03em] sm:text-[40px]">{e.name}</h1>
+          <p className="mt-3 flex flex-wrap gap-x-2 text-[13.5px] text-ink-subtle">
+            <span>Host {e.hostEmail}</span>
+            <span aria-hidden>·</span>
+            <span className="tnum">{stats.replied} of {stats.guests} replied</span>
+            <span aria-hidden>·</span>
+            <span className="tnum">{stats.emailsSent} emails sent</span>
+            <span aria-hidden>·</span>
+            {closed ? (
+              <span>Closed {fmtTime(e.closedAt, true)}</span>
+            ) : (
+              <span>
+                RSVPs close {e.closesAt ? fmtTime(e.closesAt, true) : "soon"} · <Countdown to={e.closesAt} />
+              </span>
+            )}
           </p>
         </div>
+
+        {!closed && (
+          <div className="flex flex-col items-start gap-1.5 sm:items-end">
+            <button type="button" className="btn btn-quiet" onClick={runTick} disabled={ticking}>
+              <ArrowsClockwise size={15} className={ticking ? "animate-spin" : ""} aria-hidden />
+              {ticking ? <TextShimmer duration={1.2}>Checking inbox</TextShimmer> : "Check inbox now"}
+            </button>
+            <span className="text-[12px] text-ink-subtle tnum" aria-live="polite">
+              {lastTick ?? `Reminders every ${e.gapMin} min, at most 2`}
+            </span>
+          </div>
+        )}
+      </header>
+
+      {e.warnings.length > 0 && (
+        <ul className="mt-6 space-y-1 rounded-lg bg-wait-soft px-4 py-3 text-[13.5px] text-wait">
+          {e.warnings.map((w, i) => (
+            <li key={i}>{w}</li>
+          ))}
+        </ul>
       )}
 
-      <div className="card">
-        <h2>Guests</h2>
-        <div className="scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>ID</th>
-                <th>Name</th>
-                <th>RSVP</th>
-                <th>Party</th>
-                <th>Dietary</th>
-                <th>Reminders</th>
-                <th>Final</th>
-              </tr>
-            </thead>
-            <tbody>
-              {guests.map((g) => (
-                <tr key={g.guestCode}>
-                  <td>
-                    {g.guestCode} {g.vip && <span className="pill vip">VIP</span>}
-                  </td>
-                  <td>
-                    {g.name}
-                    <div className="small">{g.email}</div>
-                  </td>
-                  <td>
-                    <span className={`pill ${g.rsvp}`}>{g.rsvp}</span>
-                    {g.optedOut && <div className="small">opted out</div>}
-                    {g.unreachable && <div className="small">email bounced</div>}
-                  </td>
-                  <td>{g.rsvp === "YES" ? 1 + g.plusOnes : "—"}</td>
-                  <td>{g.dietary.join(", ") || "—"}</td>
-                  <td>
-                    {g.remindersSent}
-                    {g.clarifySent && <div className="small">+ clarifying</div>}
-                  </td>
-                  <td>{g.finalStatus ? <span className={`pill ${g.finalStatus}`}>{`${g.finalStatus} | ${g.finalCount}`}</span> : "—"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      <div className="mt-8 grid items-start gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+        <div className="grid gap-6">
+          {report && <ReportCard report={report} capacity={e.capacity} />}
+          <SeatMap plan={seatPlan} capacity={e.capacity} closed={closed} />
+        </div>
+        <div className="lg:sticky lg:top-20">
+          <Timeline items={timeline} />
         </div>
       </div>
 
-      <div className="grid2">
-        <div className="card">
-          <h2>Replies received</h2>
-          {inbound.length === 0 ? (
-            <p className="small">No replies yet.</p>
-          ) : (
-            <div className="scroll">
-              <table>
-                <tbody>
-                  {inbound.map((i, k) => (
-                    <tr key={k}>
-                      <td style={{ whiteSpace: "nowrap" }}>{fmt(i.receivedAt)}</td>
-                      <td>
-                        <b>{i.from}</b> {i.intent && <span className="pill">{i.intent}</span>}
-                        <div className="small">{i.note}</div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-        <div className="card">
-          <h2>Email log</h2>
-          <div className="scroll" style={{ maxHeight: 420, overflowY: "auto" }}>
-            <table>
-              <tbody>
-                {outbox.map((o, k) => (
-                  <tr key={k}>
-                    <td style={{ whiteSpace: "nowrap" }}>{fmt(o.sentAt)}</td>
-                    <td>
-                      <b>{o.to}</b> · {o.subject}
-                      {o.error && <div className="small">{o.error}</div>}
-                    </td>
-                    <td>
-                      <span className={`pill ${o.status}`}>{o.status}</span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+      <div className="mt-6">
+        <GuestTable guests={guests} closed={closed} />
       </div>
-    </>
+    </div>
   );
 }

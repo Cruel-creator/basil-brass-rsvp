@@ -42,9 +42,6 @@ export interface EventRow {
   warnings: string[];
   notes: string[];
   createdAt: string;
-  /** When the final headcount was written to the Google Sheet (null = not yet / not configured). */
-  sheetSyncedAt?: string | null;
-  sheetError?: string | null;
 }
 
 export interface GuestRow {

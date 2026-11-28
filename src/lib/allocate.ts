@@ -14,14 +14,19 @@ export interface Allocation {
  * party does not fit, later smaller parties may still fit (first-fit).
  * Invariant: sum of ATTENDING counts <= capacity.
  */
-export function allocateSeats(guests: GuestRow[], capacity: number): Allocation[] {
+/** The order seats are handed out in: VIPs first, then everyone else, each by reply time. */
+export function seatingOrder(guests: GuestRow[]): GuestRow[] {
   const byTime = (a: GuestRow, b: GuestRow) => {
     const ta = a.decidedAt ? Date.parse(a.decidedAt) : Number.MAX_SAFE_INTEGER;
     const tb = b.decidedAt ? Date.parse(b.decidedAt) : Number.MAX_SAFE_INTEGER;
     return ta - tb || a.rosterOrder - b.rosterOrder;
   };
   const yes = guests.filter((g) => g.rsvp === "YES");
-  const ordered = [...yes.filter((g) => g.vip).sort(byTime), ...yes.filter((g) => !g.vip).sort(byTime)];
+  return [...yes.filter((g) => g.vip).sort(byTime), ...yes.filter((g) => !g.vip).sort(byTime)];
+}
+
+export function allocateSeats(guests: GuestRow[], capacity: number): Allocation[] {
+  const ordered = seatingOrder(guests);
 
   const seated = new Map<string, number>();
   let used = 0;
