@@ -16,3 +16,7 @@ test-roster.xlsx
 # build prompts never go to GitHub
 BUILD_SPEC.md
 *prompt*.md
+
+.vercel
+.env*
+!.env.example
