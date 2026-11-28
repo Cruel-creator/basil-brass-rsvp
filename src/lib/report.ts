@@ -28,7 +28,8 @@ export function normaliseDietary(raw: string): string | null {
   if (/halal/.test(s)) return "Halal";
   const known = DIETARY_LABELS.find((l) => l.toLowerCase() === s);
   if (known) return known;
-  return `Other: ${raw.trim().slice(0, 60)}`;
+  const t = raw.trim().slice(0, 60);
+  return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
 /** Dietary counts for seated people only; at most one entry per seat in a party. */

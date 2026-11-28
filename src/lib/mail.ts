@@ -11,6 +11,8 @@ export interface OutgoingMail {
   text: string;
   inReplyTo?: string | null;
   references?: string[];
+  /** Internal email type (INVITE, REMINDER...), sent as an X-BB-Kind header for debugging. */
+  kind?: string;
 }
 
 export interface Mailer {
@@ -58,6 +60,7 @@ export class SmtpMailer implements Mailer {
       messageId,
       inReplyTo: m.inReplyTo ?? undefined,
       references: m.references?.length ? m.references : undefined,
+      headers: m.kind ? { "X-BB-Kind": m.kind } : undefined,
     });
     return { messageId: normaliseMessageId(info.messageId) ?? messageId };
   }

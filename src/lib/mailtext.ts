@@ -8,6 +8,11 @@ export function stripQuoted(text: string): string {
   const out: string[] = [];
   for (const line of lines) {
     const l = line.trim();
+    // Gmail often wraps "On <date>, Name <\nemail> wrote:" over two lines.
+    if (/wrote:\s*$/i.test(l) && !/^On /i.test(l) && out.length && /^On /i.test(out[out.length - 1].trim())) {
+      out.pop();
+      break;
+    }
     if (/^On .+wrote:?$/i.test(l)) break; // Gmail / Apple Mail
     if (/^On .+,.+$/i.test(l) && /wrote/i.test(l)) break;
     if (/^-{2,}\s*Original Message\s*-{2,}/i.test(l)) break; // Outlook

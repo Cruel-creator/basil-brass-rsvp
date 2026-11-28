@@ -105,7 +105,7 @@ describe("full run", () => {
     expect(r.ok).toBe(true);
 
     // All invites go out on upload, every subject tagged.
-    const invites = h.mailer.sent.filter((m) => m.subject.startsWith("[EV-01] You're invited"));
+    const invites = h.mailer.sent.filter((m) => m.kind === "INVITE");
     expect(invites).toHaveLength(10);
     expect(invites[0].text).not.toContain("{{CLOSES_AT}}");
 
@@ -120,20 +120,20 @@ describe("full run", () => {
     await tick(h.deps);
 
     // Clarifications: exactly one each for G005 and G006.
-    expect(h.sentTo("g005@guest.test").filter((m) => m.subject.includes("Quick question"))).toHaveLength(1);
-    expect(h.sentTo("g006@guest.test").filter((m) => m.subject.includes("Quick question"))).toHaveLength(1);
+    expect(h.sentTo("g005@guest.test").filter((m) => m.kind === "CLARIFY")).toHaveLength(1);
+    expect(h.sentTo("g006@guest.test").filter((m) => m.kind === "CLARIFY")).toHaveLength(1);
 
     h.advance(5);
     h.reply("g005@guest.test", "Still not sure, maybe.");
     h.reply("g006@guest.test", "Yes, I will attend with 1 colleague.");
     await tick(h.deps);
     // No second clarification for G005.
-    expect(h.sentTo("g005@guest.test").filter((m) => m.subject.includes("Quick question"))).toHaveLength(1);
+    expect(h.sentTo("g005@guest.test").filter((m) => m.kind === "CLARIFY")).toHaveLength(1);
 
     // T+15: first reminder to non-repliers only (G004, G007, G010).
     h.advance(10);
     await tick(h.deps);
-    const reminded = (e: string) => h.sentTo(e).filter((m) => m.subject.includes("Reminder")).length;
+    const reminded = (e: string) => h.sentTo(e).filter((m) => m.kind === "REMINDER").length;
     expect(reminded("g004@guest.test")).toBe(1);
     expect(reminded("g007@guest.test")).toBe(1);
     expect(reminded("g010@guest.test")).toBe(1);
@@ -189,15 +189,15 @@ describe("full run", () => {
     expect(esc.map((m) => m.subject)).toEqual(["[EV-01] ESCALATION [G004]"]);
 
     // Waitlist notice is clear.
-    const wl = h.sentTo("g007@guest.test").filter((m) => m.subject === "[EV-01] You're on the waitlist");
+    const wl = h.sentTo("g007@guest.test").filter((m) => m.kind === "WAITLIST");
     expect(wl).toHaveLength(1);
     expect(wl[0].text).toMatch(/WAITLIST/);
 
     // Never email decliners / opt-outs after their reply.
-    const after = (e: string) => h.sentTo(e).filter((m) => !m.subject.includes("You're invited"));
+    const after = (e: string) => h.sentTo(e).filter((m) => m.kind !== "INVITE");
     expect(after("g002@guest.test")).toHaveLength(0);
     expect(after("g008@guest.test")).toHaveLength(0);
-    expect(after("g005@guest.test").every((m) => m.subject.includes("Quick question"))).toBe(true);
+    expect(after("g005@guest.test").every((m) => m.kind === "CLARIFY")).toBe(true);
 
     // Every email starts with the event tag; nobody outside roster + host was emailed.
     const allowed = new Set([HOST, ...guests.map((x) => x.email)]);
@@ -208,9 +208,9 @@ describe("full run", () => {
     // Per-guest caps.
     for (const x of guests) {
       const s = h.sentTo(x.email);
-      expect(s.filter((m) => m.subject.includes("You're invited")).length).toBe(1);
-      expect(s.filter((m) => m.subject.includes("Reminder")).length).toBeLessThanOrEqual(2);
-      expect(s.filter((m) => m.subject.includes("Quick question")).length).toBeLessThanOrEqual(1);
+      expect(s.filter((m) => m.kind === "INVITE").length).toBe(1);
+      expect(s.filter((m) => m.kind === "REMINDER").length).toBeLessThanOrEqual(2);
+      expect(s.filter((m) => m.kind === "CLARIFY").length).toBeLessThanOrEqual(1);
     }
 
     // More ticks after close send nothing new.
@@ -235,7 +235,7 @@ describe("full run", () => {
     await tick(h.deps);
     h.advance(15);
     await tick(h.deps);
-    expect(h.sentTo("g001@guest.test").filter((m) => m.subject.includes("Reminder"))).toHaveLength(1);
+    expect(h.sentTo("g001@guest.test").filter((m) => m.kind === "REMINDER")).toHaveLength(1);
   });
 
   it("VIPs get seats before earlier non-VIP replies when full", async () => {
@@ -263,7 +263,7 @@ describe("full run", () => {
     await createEventFromUpload(h.deps, await buildWorkbook([g("G001"), g("G002")], EVENT), "r.xlsx");
     h.advance(16);
     await Promise.all([tick(h.deps), tick(h.deps), tick(h.deps)]);
-    expect(h.sentTo("g001@guest.test").filter((m) => m.subject.includes("Reminder"))).toHaveLength(1);
+    expect(h.sentTo("g001@guest.test").filter((m) => m.kind === "REMINDER")).toHaveLength(1);
   });
 
   it("retries a failed send on the next tick", async () => {
@@ -273,7 +273,7 @@ describe("full run", () => {
     expect(h.mailer.sent).toHaveLength(1);
     h.advance(1);
     await tick(h.deps);
-    expect(h.mailer.sent.filter((m) => m.subject.includes("invited"))).toHaveLength(2);
+    expect(h.mailer.sent.filter((m) => m.kind === "INVITE")).toHaveLength(2);
   });
 
   it("matches a reply sent from the base mailbox of a plus-address via the thread", async () => {
@@ -299,6 +299,56 @@ describe("full run", () => {
     // Nothing about a non-guest message is kept besides its Message-ID.
     const stored = [...h.store.inbound.values()][0];
     expect(stored).toMatchObject({ fromEmail: "", subject: "", bodyText: "", processed: true });
+  });
+
+  it("replies inside the guest's thread and accepts a correction", async () => {
+    const h = harness();
+    await createEventFromUpload(h.deps, await buildWorkbook([g("G001")], EVENT), "r.xlsx");
+    const invite = h.sentTo("g001@guest.test")[0];
+
+    // First reply (the live-test wording): wife + two kids, allergies.
+    h.advance(1);
+    h.inbox.push({
+      messageId: "<reply-1@guest.test>",
+      fromEmail: "g001@guest.test",
+      inReplyTo: invite.messageId,
+      subject: `Re: ${invite.subject}`,
+      text: "Yes i will be attending with my wife and two kids, my kids are allergic to nuts and my wife is allergic to sugar",
+      receivedAt: h.at(),
+    });
+    await tick(h.deps);
+    const ack = h.sentTo("g001@guest.test").find((m) => m.kind === "ACK")!;
+    expect(ack.subject).toBe(invite.subject); // same thread, still starts with [EV-01]
+    expect(ack.inReplyTo).toBe("<reply-1@guest.test>"); // a reply to the guest's own email
+    expect(ack.references).toEqual(expect.arrayContaining([invite.messageId, "<reply-1@guest.test>"]));
+    expect(ack.text).toContain("Seats needed: 4");
+    expect(ack.text).toMatch(/Nut allergy.*Sugar allergy/s);
+
+    // Correction in plain words, no "yes": party size changes, an updated summary is sent back.
+    h.advance(1);
+    h.inbox.push({
+      messageId: "<reply-2@guest.test>",
+      fromEmail: "g001@guest.test",
+      inReplyTo: ack.messageId,
+      subject: `Re: ${invite.subject}`,
+      text: "Guests I'm bringing: 1",
+      receivedAt: h.at(),
+    });
+    await tick(h.deps);
+    const acks = h.sentTo("g001@guest.test").filter((m) => m.kind === "ACK");
+    expect(acks).toHaveLength(2);
+    expect(acks[1].text).toContain("updated your RSVP");
+    expect(acks[1].text).toContain("Seats needed: 2");
+    expect(acks[1].inReplyTo).toBe("<reply-2@guest.test>");
+
+    // Every guest email shares one subject; reminders and close notices are threaded too.
+    h.advance(50);
+    await tick(h.deps);
+    const guestMails = h.sentTo("g001@guest.test");
+    expect(new Set(guestMails.map((m) => m.subject)).size).toBe(1);
+    const confirm = guestMails.find((m) => m.kind === "CONFIRM")!;
+    expect(confirm.inReplyTo).toBe("<reply-2@guest.test>");
+    expect(confirm.text).toContain("CONFIRMED for 2 people");
   });
 
   it("refuses a second upload of an event that is still running", async () => {

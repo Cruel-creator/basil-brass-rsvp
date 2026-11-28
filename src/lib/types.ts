@@ -105,6 +105,8 @@ export interface ParsedReply {
   intent: "yes" | "no" | "maybe" | "unclear";
   plusOnes: number | null;
   plusOnesAmbiguous: boolean;
+  /** True when the text actually states a number of guests (or "alone"), as opposed to defaulting to 0. */
+  plusOnesMentioned: boolean;
   dietary: DietaryItem[];
   optOut: boolean;
   confidence: number;

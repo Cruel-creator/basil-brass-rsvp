@@ -33,6 +33,8 @@ export interface Deps {
 }
 
 export const MAX_REMINDERS = 2;
+/** First acknowledgement + up to 3 "we've updated your RSVP" replies. */
+const MAX_ACKS = 4;
 const LOCK_TTL_MS = 55_000;
 const MAX_SEND_ATTEMPTS = 5;
 
@@ -367,7 +369,7 @@ export async function processEvent(deps: Deps, eventId: string) {
     outbox.push(...newRows);
 
     // 4) send
-    const sent = await drainOutbox(deps, event, guests, outbox, now);
+    const sent = await drainOutbox(deps, event, guests, outbox, inbound, now);
 
     await store.saveGuests(guests);
     await store.saveEvent(event);
@@ -406,7 +408,7 @@ async function handleInbound(
   const text = stripQuoted(msg.bodyText);
   const parsed = await understandReply(text, deps.parser);
   msg.classification = parsed;
-  const note = applyReply(event, g, parsed, msg.receivedAt, outbox, queue, now);
+  const note = applyReply(event, g, parsed, msg.receivedAt, outbox, queue, now, msg.messageId);
   msg.note = note;
 }
 
@@ -424,12 +426,21 @@ export function applyReply(
   outbox: OutboxRow[],
   queue: (r: OutboxRow) => void,
   now: Date,
+  replyToMessageId: string | null = null,
 ): string {
   const prev = g.rsvp;
   g.replied = true;
   g.lastReplyAt = receivedAt;
   const notes: string[] = [];
-  const threadOf = () => outbox.find((o) => o.guestId === g.id && o.kind === "INVITE")?.messageId ?? null;
+  // Answer in the guest's own thread: reply to the message they just sent.
+  const threadOf = () =>
+    replyToMessageId ?? outbox.find((o) => o.guestId === g.id && o.kind === "INVITE")?.messageId ?? null;
+  const ackCount = () => outbox.filter((o) => o.guestId === g.id && o.kind === "ACK").length;
+  const sendAck = (updated: boolean) => {
+    const n = ackCount() + 1;
+    if (n > MAX_ACKS || !canEmail(g)) return;
+    queue(newOutbox(event, g.id, g.email, "ACK", n, T.ackMail(event, g, event.closesAt, updated), threadOf(), now));
+  };
 
   if (p.optOut && !g.optedOut) {
     g.optedOut = true;
@@ -438,19 +449,32 @@ export function applyReply(
 
   const becomeYes = (plusOnes: number, assumed: boolean) => {
     const wasYes = g.rsvp === "YES";
+    const before = JSON.stringify([g.plusOnes, g.dietary]);
     g.rsvp = "YES";
     g.plusOnes = plusOnes;
     g.plusOnesAssumed = assumed;
     if (p.dietary.length) g.dietary = p.dietary;
     if (!wasYes) g.decidedAt = receivedAt; // reply order = when they became a clear yes
-    if (!wasYes && canEmail(g)) {
-      queue(newOutbox(event, g.id, g.email, "ACK", 1, T.ackMail(event, g, event.closesAt), threadOf(), now));
-    }
+    if (!wasYes) sendAck(false);
+    else if (before !== JSON.stringify([g.plusOnes, g.dietary])) sendAck(true);
     notes.push(
-      `${prev === "NO" || prev === "NOT_ATTENDING" ? "changed mind: " : ""}YES, party of ${1 + plusOnes}` +
+      `${prev === "NO" || prev === "NOT_ATTENDING" ? "changed mind: " : wasYes ? "updated: " : ""}YES, party of ${1 + plusOnes}` +
         (assumed ? " (plus-ones unclear, counted as 0)" : ""),
     );
   };
+
+  // A guest who is already a YES (or who we asked how many they'll bring) and who
+  // now just states a number or dietary needs is correcting their RSVP, not
+  // being unclear: "I said 4 people: my wife and two kids".
+  const isCorrection =
+    p.intent === "unclear" &&
+    (prev === "YES" || prev === "CLARIFYING") &&
+    !p.plusOnesAmbiguous &&
+    (p.plusOnesMentioned || p.dietary.length > 0);
+  if (isCorrection) {
+    becomeYes(p.plusOnesMentioned && p.plusOnes !== null ? p.plusOnes : g.plusOnes, false);
+    return `${g.guestCode}: ${notes.join("; ")} [${p.source}, confidence ${p.confidence.toFixed(2)}]`;
+  }
 
   switch (p.intent) {
     case "yes": {
@@ -556,7 +580,6 @@ export function closeEvent(
   }
   event.notes = notes;
 
-  const thread = (g: GuestRow) => outbox.find((o) => o.guestId === g.id && o.kind === "INVITE")?.messageId ?? null;
 
   // VIPs who never replied: the host's call, flagged straight away.
   for (const g of guests) {
@@ -566,10 +589,11 @@ export function closeEvent(
   }
   for (const g of guests) {
     if (!canEmail(g)) continue;
+    // inReplyTo null: the sender threads these onto the guest's latest message.
     if (g.finalStatus === "WAITLISTED")
-      queue(newOutbox(event, g.id, g.email, "WAITLIST", 1, T.waitlistMail(event, g), thread(g), now));
+      queue(newOutbox(event, g.id, g.email, "WAITLIST", 1, T.waitlistMail(event, g), null, now));
     if (g.finalStatus === "ATTENDING")
-      queue(newOutbox(event, g.id, g.email, "CONFIRM", 1, T.confirmMail(event, g, g.finalCount ?? 1), thread(g), now));
+      queue(newOutbox(event, g.id, g.email, "CONFIRM", 1, T.confirmMail(event, g, g.finalCount ?? 1), null, now));
   }
   queue(newOutbox(event, null, event.hostEmail, "FINAL", 1, T.finalMail(event, buildFinalReport(event, guests)), null, now));
 
@@ -577,7 +601,14 @@ export function closeEvent(
   event.closedAt = iso(now);
 }
 
-async function drainOutbox(deps: Deps, event: EventRow, guests: GuestRow[], outbox: OutboxRow[], now: Date) {
+async function drainOutbox(
+  deps: Deps,
+  event: EventRow,
+  guests: GuestRow[],
+  outbox: OutboxRow[],
+  inbound: InboundRow[],
+  now: Date,
+) {
   if (!deps.mailer) return 0;
   const batch = deps.sendBatch ?? 25;
   const started = Date.now();
@@ -621,13 +652,31 @@ async function drainOutbox(deps: Deps, event: EventRow, guests: GuestRow[], outb
     }
     const body = o.body.split(T.CLOSES_AT_TOKEN).join(T.fmtIst(event.closesAt));
 
+    // Guest emails go out as replies inside the guest's one thread: reply to the
+    // guest's latest message (or our latest email), and reference the whole thread.
+    let inReplyTo = o.inReplyTo;
+    let references: string[] = inReplyTo ? [inReplyTo] : [];
+    if (toGuest && g && o.kind !== "INVITE") {
+      const thread = [
+        ...outbox
+          .filter((x) => x.guestId === g.id && x.status === "SENT" && x.messageId && x.kind !== "ESCALATION")
+          .map((x) => ({ id: x.messageId as string, at: x.sentAt ?? x.createdAt })),
+        ...inbound
+          .filter((m) => m.guestId === g.id && !m.isAuto && m.note !== "bounce")
+          .map((m) => ({ id: m.messageId, at: m.receivedAt })),
+      ].sort((a, b) => a.at.localeCompare(b.at));
+      inReplyTo = inReplyTo ?? thread[thread.length - 1]?.id ?? null;
+      references = [...new Set([...thread.map((t) => t.id), ...(inReplyTo ? [inReplyTo] : [])])].slice(-15);
+    }
+
     try {
       const res = await deps.mailer.send({
         to: o.toEmail,
         subject: o.subject,
         text: body,
-        inReplyTo: o.inReplyTo,
-        references: o.inReplyTo ? [o.inReplyTo] : [],
+        inReplyTo,
+        references,
+        kind: o.kind,
       });
       o.status = "SENT";
       o.messageId = res.messageId;

@@ -1,102 +1,151 @@
 // Email copy. Every subject starts with [EVENT_ID] (hard rule from the brief).
+//
+// All guest emails share ONE subject and are sent as replies (In-Reply-To /
+// References), so the whole conversation stays in a single thread in the
+// guest's inbox. Host emails (Final headcount, ESCALATION) have their own subjects.
 
-import type { EventRow, GuestRow } from "./types";
+import type { DietaryItem, EventRow, GuestRow } from "./types";
 
 export const IST = "Asia/Kolkata";
 
 export function fmtIst(iso: string | null): string {
   if (!iso) return "—";
-  return new Intl.DateTimeFormat("en-IN", {
-    timeZone: IST,
-    day: "numeric",
-    month: "short",
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-  }).format(new Date(iso)) + " IST";
+  return (
+    new Intl.DateTimeFormat("en-IN", {
+      timeZone: IST,
+      day: "numeric",
+      month: "short",
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true,
+    }).format(new Date(iso)) + " IST"
+  );
 }
 
 const tag = (e: EventRow) => `[${e.eventCode}]`;
 const first = (g: GuestRow) => g.name.split(/\s+/)[0] || g.name;
 const sign = "\n\nWarm regards,\nBasil & Brass Events";
 
-const QUESTIONS = `Please reply to this email and let us know:
-1. Will you be attending?
-2. Will you be bringing anyone? If yes, how many people?
-3. Do you (or your guests) have any dietary requirements?`;
+/** The single subject used for every email in a guest's thread. */
+export const guestSubject = (e: EventRow) => `${tag(e)} Invitation: ${e.name}`;
+
+/** Placeholder replaced at send time, because the window starts at the first email actually sent. */
+export const CLOSES_AT_TOKEN = "{{CLOSES_AT}}";
+
+const REPLY_FORM = `Attending: Yes / No
+Guests I'm bringing (not counting me): 0
+Dietary requirements (me and my guests): None`;
 
 export interface Mail {
   subject: string;
   body: string;
 }
 
-/** Placeholder replaced at send time, because the window starts at the first email actually sent. */
-export const CLOSES_AT_TOKEN = "{{CLOSES_AT}}";
+function dietaryLines(items: DietaryItem[]): string {
+  if (!items.length) return "None";
+  return items.map((d) => `${d.requirement}${d.who === "plus_one" ? " (a guest)" : d.who === "guest" ? " (you)" : ""}`).join("; ");
+}
+
+/** "Here is what we understood" block, so a guest can spot and correct mistakes. */
+function summary(g: GuestRow): string {
+  const party = 1 + g.plusOnes;
+  return (
+    `  Attending: Yes\n` +
+    `  Guests you're bringing: ${g.plusOnes}${g.plusOnesAssumed ? " (you didn't say, so we assumed none)" : ""}\n` +
+    `  Seats needed: ${party}\n` +
+    `  Dietary requirements: ${dietaryLines(g.dietary)}`
+  );
+}
 
 export function inviteMail(e: EventRow, g: GuestRow): Mail {
   return {
-    subject: `${tag(e)} You're invited: ${e.name}`,
+    subject: guestSubject(e),
     body:
-      `Dear ${first(g)},\n\nWe would be delighted to have you at ${e.name}.\n\n${QUESTIONS}\n\n` +
-      `RSVPs close at ${CLOSES_AT_TOKEN}. ` +
-      `Just reply in your own words, for example "Yes, I'll come with my wife, she is vegetarian".` +
-      `\n\nIf you would rather not receive any more emails about this event, reply "stop".` +
+      `Dear ${first(g)},\n\n` +
+      `You're warmly invited to ${e.name}.\n\n` +
+      `To help us plan seating and the menu, please reply to this email by ${CLOSES_AT_TOKEN}. ` +
+      `The quickest way is to fill in these three lines:\n\n` +
+      `${REPLY_FORM}\n\n` +
+      `For example:\n` +
+      `  Attending: Yes\n` +
+      `  Guests I'm bringing: 2 (my wife and my son)\n` +
+      `  Dietary requirements: I'm vegetarian, my son has a nut allergy\n\n` +
+      `You can also just write back in your own words.\n\n` +
+      `Seats are limited and are confirmed when RSVPs close. ` +
+      `If you'd prefer not to receive any more emails about this event, reply "stop".` +
       sign,
   };
 }
 
 export function reminderMail(e: EventRow, g: GuestRow, n: number, closesAt: string | null): Mail {
+  const which = n >= 2 ? "This is our last reminder." : "We'll send at most one more reminder.";
   return {
-    subject: `${tag(e)} Reminder${n > 1 ? " " + n : ""}: please RSVP for ${e.name}`,
+    subject: guestSubject(e),
     body:
-      `Dear ${first(g)},\n\nWe haven't heard from you yet about ${e.name}.\n\n${QUESTIONS}\n\n` +
-      (closesAt ? `RSVPs close at ${fmtIst(closesAt)}. After that we can't hold a seat for you.` : "") +
+      `Dear ${first(g)},\n\n` +
+      `A gentle reminder: we haven't received your RSVP for ${e.name} yet` +
+      (closesAt ? `, and RSVPs close at ${fmtIst(closesAt)}` : "") +
+      `. ${which}\n\n` +
+      `Just reply to this email with:\n\n${REPLY_FORM}` +
       sign,
   };
 }
 
 export function clarifyMail(e: EventRow, g: GuestRow, aboutPlusOnes: boolean, closesAt: string | null): Mail {
-  const q = aboutPlusOnes
-    ? `Thanks for letting us know you're coming! Could you confirm exactly how many people you will bring with you (0, 1, 2...)?`
-    : `Thanks for your reply. We weren't completely sure whether you will be attending ${e.name}. Could you reply with a clear "yes" or "no", how many people you will bring (if any), and any dietary requirements?`;
+  const body = aboutPlusOnes
+    ? `Thank you, we're glad you can come to ${e.name}! We just couldn't tell how many people you'll bring.\n\n` +
+      `Could you reply with the exact number (not counting yourself), for example:\n\n` +
+      `  Guests I'm bringing: 1\n\n` +
+      `If they have dietary requirements, please add them too.`
+    : `Thank you for your reply. We weren't sure whether you'll be attending ${e.name}.\n\n` +
+      `Could you reply with:\n\n${REPLY_FORM}`;
   return {
-    subject: `${tag(e)} Quick question about your RSVP`,
+    subject: guestSubject(e),
     body:
-      `Dear ${first(g)},\n\n${q}\n\n` +
-      `This is our only follow-up. If we don't get a clear answer` +
+      `Dear ${first(g)},\n\n${body}\n\n` +
+      `This is our only follow-up question. If we don't get a clear answer` +
       (closesAt ? ` by ${fmtIst(closesAt)}` : "") +
       `, we'll have to count you as not attending.` +
       sign,
   };
 }
 
-export function ackMail(e: EventRow, g: GuestRow, closesAt: string | null): Mail {
-  const party = 1 + g.plusOnes;
+export function ackMail(e: EventRow, g: GuestRow, closesAt: string | null, updated: boolean): Mail {
   return {
-    subject: `${tag(e)} RSVP received`,
+    subject: guestSubject(e),
     body:
-      `Dear ${first(g)},\n\nThank you! We've noted that you're coming` +
-      (g.plusOnes > 0 ? ` with ${g.plusOnes} guest(s) — ${party} seat(s) in total` : "") +
-      `.\n\nSeats are confirmed when RSVPs close` +
+      `Dear ${first(g)},\n\n` +
+      (updated ? `Thanks, we've updated your RSVP. Here's what we have now:\n\n` : `Thank you! Here's what we've noted:\n\n`) +
+      `${summary(g)}\n\n` +
+      `If anything above is wrong, just reply to this email with the correction ` +
+      `(for example "Guests I'm bringing: 3").\n\n` +
+      `Seats are confirmed when RSVPs close` +
       (closesAt ? ` at ${fmtIst(closesAt)}` : "") +
-      `; we'll email you then. If anything changes, just reply to this email.` +
+      `, and we'll email you then.` +
       sign,
   };
 }
 
 export function confirmMail(e: EventRow, g: GuestRow, seats: number): Mail {
   return {
-    subject: `${tag(e)} Your seat is confirmed`,
-    body: `Dear ${first(g)},\n\nGood news — your place at ${e.name} is confirmed for ${seats} ${seats === 1 ? "person" : "people"}. We look forward to seeing you.${sign}`,
+    subject: guestSubject(e),
+    body:
+      `Dear ${first(g)},\n\n` +
+      `Good news: your place at ${e.name} is CONFIRMED for ${seats} ${seats === 1 ? "person" : "people"}.\n\n` +
+      `${summary(g)}\n\n` +
+      `We look forward to seeing you.` +
+      sign,
   };
 }
 
 export function waitlistMail(e: EventRow, g: GuestRow): Mail {
   return {
-    subject: `${tag(e)} You're on the waitlist`,
+    subject: guestSubject(e),
     body:
-      `Dear ${first(g)},\n\nThank you for your RSVP to ${e.name}. Unfortunately the venue is now full, so you are on the WAITLIST and do not currently have a confirmed seat.\n\n` +
-      `The host will contact you directly if a seat becomes available. We're sorry for the inconvenience.` +
+      `Dear ${first(g)},\n\n` +
+      `Thank you for your RSVP to ${e.name}. The venue is now full, so you are on the WAITLIST ` +
+      `and do NOT currently have a confirmed seat (you asked for ${1 + g.plusOnes}).\n\n` +
+      `If a seat becomes available, the host will contact you directly. We're sorry we couldn't fit everyone in.` +
       sign,
   };
 }
@@ -105,9 +154,9 @@ export function escalationMail(e: EventRow, g: GuestRow): Mail {
   return {
     subject: `${tag(e)} ESCALATION [${g.guestCode}]`,
     body:
-      `VIP guest ${g.guestCode} (${g.name}, ${g.email}) has not replied and the RSVP window for ${e.name} has closed.\n\n` +
+      `VIP guest ${g.guestCode} (${g.name}, ${g.email}) has not replied, and the RSVP window for ${e.name} has closed.\n\n` +
       `They are NOT counted in the final headcount. This is your call: contact them directly if you want to hold a seat.\n\n` +
-      `Invitation and ${g.remindersSent} reminder(s) were sent.` +
+      `We sent the invitation and ${g.remindersSent} reminder(s).` +
       (g.unreachable ? " Note: their email bounced, so they may never have received the invitation." : ""),
   };
 }
