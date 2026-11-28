@@ -25,7 +25,7 @@ export default async function Home() {
     <div className="flex flex-col gap-16 sm:gap-20">
       <section aria-labelledby="start" className="mx-auto w-full max-w-[720px] text-center">
         <h1 id="start" className="text-[40px] font-semibold leading-[1.05] tracking-[-0.035em] sm:text-[56px]">
-          Get the headcount right.
+          Send the list. We&apos;ll chase the RSVPs.
         </h1>
         <p className="mx-auto mt-5 max-w-[54ch] text-[17px] leading-relaxed text-ink-muted">
           Upload one event&apos;s guest list. We email every guest, chase the ones who don&apos;t reply, read their answers,
