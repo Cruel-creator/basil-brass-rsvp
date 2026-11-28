@@ -219,10 +219,10 @@ async function ingestInbox(deps: Deps, now: Date): Promise<number> {
   if (!active.length) return 0;
   if (!(await deps.store.tryLock("inbox", now, LOCK_TTL_MS))) return 0;
   try {
-    // Look back to the oldest active event (IMAP "since" is day-granular).
+    // Only mail that arrived after the oldest active event was created can be an RSVP.
     const events = (await deps.store.listEvents(200)).filter((e) => active.includes(e.id));
     const oldest = Math.min(...events.map((e) => Date.parse(e.createdAt)));
-    const since = new Date(oldest - 24 * 60 * 60 * 1000);
+    const since = new Date(oldest - 5 * 60 * 1000);
     const mails = await deps.inbox.fetchSince(since, (id) => deps.store.hasInbound(id), 100);
     let n = 0;
     for (const m of mails) {
