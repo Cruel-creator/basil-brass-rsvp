@@ -22,24 +22,24 @@ export default async function Home() {
   const ready = cfg.database && cfg.smtp && cfg.imap;
 
   return (
-    <div className="grid gap-12 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-16">
-      <section aria-labelledby="start">
-        <h1 id="start" className="max-w-[14ch] text-[40px] font-semibold leading-[1.05] tracking-[-0.035em] sm:text-[52px]">
+    <div className="flex flex-col gap-16 sm:gap-20">
+      <section aria-labelledby="start" className="mx-auto w-full max-w-[720px] text-center">
+        <h1 id="start" className="text-[40px] font-semibold leading-[1.05] tracking-[-0.035em] sm:text-[56px]">
           Get the headcount right.
         </h1>
-        <p className="mt-5 max-w-[56ch] text-[17px] leading-relaxed text-ink-muted">
+        <p className="mx-auto mt-5 max-w-[54ch] text-[17px] leading-relaxed text-ink-muted">
           Upload one event&apos;s guest list. We email every guest, chase the ones who don&apos;t reply, read their answers,
           keep to the venue&apos;s capacity, and send the host one <span className="font-medium text-ink">Final headcount</span>{" "}
           with a dietary summary when RSVPs close.
         </p>
 
         {!ready && (
-          <div role="status" className="mt-8 rounded-lg bg-danger-soft px-4 py-3 text-[14px] text-danger">
+          <div role="status" className="mt-8 rounded-lg bg-danger-soft px-4 py-3 text-left text-[14px] text-danger">
             Uploads can&apos;t start yet: the server is missing {cfg.missing.join(", ")}.
           </div>
         )}
 
-        <div className="mt-8">
+        <div className="mt-10 text-left">
           <UploadForm />
         </div>
 
@@ -51,15 +51,15 @@ export default async function Home() {
         </p>
       </section>
 
-      <aside aria-labelledby="flow" className="lg:pt-3">
+      <section aria-labelledby="flow">
         <h2 id="flow" className="text-[15px] font-semibold tracking-[-0.01em]">
           What happens after you upload
         </h2>
         <HowItWorks />
-      </aside>
+      </section>
 
       {events.length > 0 && (
-        <section aria-labelledby="recent" className="lg:col-span-2">
+        <section aria-labelledby="recent">
           <div className="flex items-baseline justify-between">
             <h2 id="recent" className="text-[15px] font-semibold tracking-[-0.01em]">
               Recent events

@@ -37,16 +37,25 @@ export default function HowItWorks() {
       as="ol"
       asChild="li"
       preset="blur-slide"
-      className="relative mt-5 space-y-6 before:absolute before:bottom-3 before:left-[15px] before:top-3 before:w-px before:bg-hairline-strong"
+      className={[
+        "relative mt-6 grid gap-6",
+        // phones: vertical list with a line down the icons
+        "before:absolute before:bottom-3 before:left-[15px] before:top-3 before:w-px before:bg-hairline-strong",
+        // desktop: five columns with a line across the icons
+        "lg:grid-cols-5 lg:gap-8 lg:before:bottom-auto lg:before:left-4 lg:before:right-4 lg:before:top-4 lg:before:h-px lg:before:w-auto",
+      ].join(" ")}
     >
-      {STEPS.map(({ icon: Icon, title, text }) => (
-        <div key={title} className="relative grid grid-cols-[32px_1fr] gap-4">
+      {STEPS.map(({ icon: Icon, title, text }, i) => (
+        <div key={title} className="relative grid grid-cols-[32px_1fr] gap-4 lg:grid-cols-1 lg:gap-3">
           <span className="relative z-10 grid size-8 place-items-center rounded-md bg-surface text-basil shadow-[var(--shadow-card)]">
             <Icon size={17} weight="duotone" aria-hidden />
           </span>
-          <div className="pt-1">
-            <h3 className="text-[14px] font-medium tracking-[-0.005em] text-ink">{title}</h3>
-            <p className="mt-1 max-w-[44ch] text-[13.5px] leading-relaxed text-ink-subtle">{text}</p>
+          <div className="pt-1 lg:pt-0">
+            <h3 className="text-[14px] font-medium tracking-[-0.005em] text-ink">
+              <span className="mr-1.5 text-ink-subtle tnum">{i + 1}.</span>
+              {title}
+            </h3>
+            <p className="mt-1 max-w-[44ch] text-[13px] leading-relaxed text-ink-subtle">{text}</p>
           </div>
         </div>
       ))}
