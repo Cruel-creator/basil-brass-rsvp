@@ -1,5 +1,7 @@
 # Basil & Brass — Headcount
 
+**Live app:** https://basil-brass-rsvp-ecru.vercel.app
+
 Upload one event's guest list (.xlsx). The app emails every guest, chases the ones who don't reply, reads their answers in their own words, enforces the venue capacity (VIPs first, then reply order), and when the RSVP window closes emails the host one **Final headcount** with a dietary summary. It **never contacts the caterer**.
 
 ## What it does
