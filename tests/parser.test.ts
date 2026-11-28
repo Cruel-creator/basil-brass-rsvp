@@ -33,6 +33,9 @@ const cases: [string, { intent: string; plusOnes?: number | null; optOut?: boole
   // The fill-in form from the invite.
   ["Attending: Yes\nGuests I'm bringing (not counting me): 2\nDietary requirements: I'm vegetarian, my son has a nut allergy", { intent: "yes", plusOnes: 2, diet: ["Vegetarian", "Nut allergy"] }],
   ["Attending: No\nGuests I'm bringing: 0\nDietary requirements: None", { intent: "no", plusOnes: 0 }],
+  // Found in the live end-to-end test: a prefixed correction line.
+  ["Correction - Guests I'm bringing: 2 (my wife and one kid)", { intent: "yes", plusOnes: 2 }],
+  ["Yes, with my wife and one kid", { intent: "yes", plusOnes: 2 }],
   ["Attending: Yes\nGuests: none\nDietary requirements: no shellfish please", { intent: "yes", plusOnes: 0, diet: ["No shellfish please"] }],
 ];
 

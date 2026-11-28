@@ -43,7 +43,8 @@ export interface Mail {
 
 function dietaryLines(items: DietaryItem[]): string {
   if (!items.length) return "None";
-  return items.map((d) => `${d.requirement}${d.who === "plus_one" ? " (a guest)" : d.who === "guest" ? " (you)" : ""}`).join("; ");
+  // Only label requirements we know belong to a companion; the keyword parser can't tell who.
+  return items.map((d) => `${d.requirement}${d.who === "plus_one" ? " (one of your guests)" : ""}`).join("; ");
 }
 
 /** "Here is what we understood" block, so a guest can spot and correct mistakes. */

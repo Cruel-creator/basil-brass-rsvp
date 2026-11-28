@@ -27,7 +27,7 @@ const MAYBE_BRING = /\b(might|may|maybe|possibly|perhaps|not sure (if|whether)( 
 /** Singular companions: each one mentioned is one extra seat. */
 const SINGLE = /\b(wife|husband|spouse|partner|fianc[eé]e?|girlfriend|boyfriend|mother|father|mom|mum|dad|son|daughter|sister|brother|colleague|friend|boss|assistant|plus ?one)\b|\+1\b/gi;
 /** Counted groups: "two kids", "3 children", "two of my friends". */
-const GROUP = new RegExp(`\\b${NUM}\\s+(?:of (?:my|our)\\s+)?(kids|children|sons|daughters|friends|colleagues|cousins|family members|parents)\\b`, "gi");
+const GROUP = new RegExp(`\\b${NUM}\\s+(?:of (?:my|our)\\s+)?(kids?|child|children|sons|daughters|friends|colleagues|cousins|family members|parents)\\b`, "gi");
 /** Generic counts, only used when no specific companions are named. */
 const GENERIC = new RegExp(`(?:\\+|plus\\s*|\\bbring(?:ing)?\\s+)${NUM}\\b|\\b${NUM}\\s+(?:guests|people|persons|others|more)\\b`, "i");
 /** Totals that include the guest: "party of 4", "4 of us", "we are 3". */
@@ -129,9 +129,10 @@ export function findDietary(text: string): DietaryItem[] {
 /** Reads the fill-in form ("Attending: Yes", "Guests I'm bringing: 2", "Dietary requirements: ..."). */
 function parseForm(text: string): Partial<ParsedReply> | null {
   const line = (re: RegExp) => text.match(re)?.[1]?.trim();
-  const attending = line(/^\s*attending\s*[:\-]\s*(.+)$/im);
-  const guests = line(/^\s*guests?[^:\n]*[:\-]\s*(.+)$/im);
-  const diet = line(/^\s*dietary[^:\n]*[:\-]\s*(.+)$/im);
+  // Allow a prefix such as "Correction - Guests I'm bringing: 2".
+  const attending = line(/^[^\n:]*?\battending\s*:\s*(.+)$/im);
+  const guests = line(/^[^\n:]*?\bguests?\b[^:\n]*:\s*(.+)$/im);
+  const diet = line(/^[^\n:]*?\bdietary\b[^:\n]*:\s*(.+)$/im);
   if (attending === undefined && guests === undefined && diet === undefined) return null;
 
   const out: Partial<ParsedReply> = {};
