@@ -82,11 +82,14 @@ export function reminderMail(e: EventRow, g: GuestRow, n: number, closesAt: stri
   return {
     subject: guestSubject(e),
     body:
+      `REMINDER ${Math.min(n, 2)} OF 2\n\n` +
       `Dear ${first(g)},\n\n` +
       `A gentle reminder: we haven't received your RSVP for ${e.name} yet` +
       (closesAt ? `, and RSVPs close at ${fmtIst(closesAt)}` : "") +
       `. ${which}\n\n` +
-      `Just reply to this email with:\n\n${REPLY_FORM}` +
+      `Just reply to this email with:\n\n${REPLY_FORM}\n\n` +
+      `If you replied in the last few minutes, our emails crossed. No need to reply again; ` +
+      `you'll get a confirmation of what we noted shortly.` +
       sign,
   };
 }
