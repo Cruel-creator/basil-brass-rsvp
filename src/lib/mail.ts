@@ -85,16 +85,25 @@ export class ImapInbox implements Inbox {
     try {
       const lock = await client.getMailboxLock("INBOX");
       try {
+        // IMAP SINCE is day-granular, so filter by exact arrival time below.
         const found = await client.search({ since }, { uid: true });
         const uids = Array.isArray(found) ? found : [];
         if (!uids.length) return out;
 
-        // First pass: envelopes only, to skip messages we already stored.
+        // First pass: envelopes + arrival time only. Keep mail that arrived after
+        // `since` and that we haven't stored yet, newest first (a busy inbox must
+        // never delay a fresh RSVP behind older mail).
+        const candidates: { uid: number; id: string }[] = [];
+        for await (const msg of client.fetch(uids, { envelope: true, uid: true, internalDate: true }, { uid: true })) {
+          const at = msg.internalDate instanceof Date ? msg.internalDate : msg.envelope?.date;
+          if (at && at < since) continue;
+          candidates.push({ uid: msg.uid, id: normaliseMessageId(msg.envelope?.messageId) ?? `<uid-${msg.uid}@imap>` });
+        }
+        candidates.sort((a, b) => b.uid - a.uid);
         const wanted: number[] = [];
-        for await (const msg of client.fetch(uids, { envelope: true, uid: true }, { uid: true })) {
-          const id = normaliseMessageId(msg.envelope?.messageId) ?? `<uid-${msg.uid}@imap>`;
-          if (!(await isKnown(id))) wanted.push(msg.uid);
+        for (const c of candidates) {
           if (wanted.length >= limit) break;
+          if (!(await isKnown(c.id))) wanted.push(c.uid);
         }
         if (!wanted.length) return out;
 
