@@ -1,0 +1,18 @@
+node_modules/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+.vercel/
+
+# secrets
+.env
+.env.*
+!.env.example
+
+test-roster.xlsx
+
+# build prompts never go to GitHub
+BUILD_SPEC.md
+*prompt*.md

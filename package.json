@@ -1,0 +1,41 @@
+{
+  "name": "basil-brass-rsvp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Automated RSVP + headcount system for Basil & Brass Events",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "db:init": "tsx scripts/db-init.ts",
+    "make:template": "tsx scripts/make-template.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.60.0",
+    "exceljs": "^4.4.0",
+    "imapflow": "^1.0.190",
+    "mailparser": "^3.7.4",
+    "next": "^15.5.0",
+    "nodemailer": "^10.6.1",
+    "postgres": "^3.4.7",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/mailparser": "^3.4.6",
+    "@types/node": "^22.15.0",
+    "@types/nodemailer": "^8.0.2",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.8.3",
+    "vitest": "^3.2.0"
+  },
+  "overrides": {
+    "postcss": "^8.5.34",
+    "uuid": "^11.1.1"
+  }
+}
