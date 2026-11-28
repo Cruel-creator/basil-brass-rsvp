@@ -9,6 +9,7 @@ import type { Inbox, Mailer } from "./mail";
 import { eventCodeFromSubject, isAutoReply, isBounce, stripQuoted } from "./mailtext";
 import { understandReply, type ReplyParser } from "./parse";
 import { buildFinalReport } from "./report";
+import { buildSheetPayload, type SheetPusher } from "./sheets";
 import type { Store } from "./store";
 import * as T from "./templates";
 import type {
@@ -30,6 +31,8 @@ export interface Deps {
   now?: () => Date;
   /** Max emails sent per event per tick (keeps serverless calls short). */
   sendBatch?: number;
+  /** Optional: writes the final headcount to a Google Sheet once the event closes. */
+  sheet?: SheetPusher | null;
 }
 
 export const MAX_REMINDERS = 2;
@@ -370,6 +373,18 @@ export async function processEvent(deps: Deps, eventId: string) {
 
     // 4) send
     const sent = await drainOutbox(deps, event, guests, outbox, inbound, now);
+
+    // 5) Google Sheet copy of the final headcount: once, retried on later ticks if it fails.
+    //    The email to the host is the source of truth; a Sheet problem never blocks it.
+    if (event.status === "CLOSED" && deps.sheet && !event.sheetSyncedAt) {
+      try {
+        await deps.sheet(buildSheetPayload(event, guests));
+        event.sheetSyncedAt = iso(nowOf(deps));
+        event.sheetError = null;
+      } catch (err) {
+        event.sheetError = (err as Error).message.slice(0, 300);
+      }
+    }
 
     await store.saveGuests(guests);
     await store.saveEvent(event);

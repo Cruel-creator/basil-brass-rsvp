@@ -31,6 +31,8 @@ export function eventView(b: EventBundle) {
       closedAt: event.closedAt,
       warnings: event.warnings,
       notes: event.notes,
+      sheetSyncedAt: event.sheetSyncedAt ?? null,
+      sheetError: event.sheetError ?? null,
     },
     stats: {
       guests: guests.length,

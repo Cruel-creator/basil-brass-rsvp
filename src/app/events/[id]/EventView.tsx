@@ -153,6 +153,13 @@ export default function EventView({ id }: { id: string }) {
             <span className={`pill ${finalReport.status}`}>{finalReport.status === "SENT" ? `emailed ${fmt(finalReport.sentAt)}` : finalReport.status}</span>
           </h2>
           <pre className="report">{finalReport.body}</pre>
+          <p className="small" style={{ marginTop: 10 }}>
+            {e.sheetSyncedAt
+              ? `Copied to the Google Sheet at ${fmt(e.sheetSyncedAt)}.`
+              : e.sheetError
+                ? `Google Sheet not updated yet (retrying every minute): ${e.sheetError}`
+                : "Google Sheet export is not set up."}
+          </p>
         </div>
       )}
 

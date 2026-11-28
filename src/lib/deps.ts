@@ -3,6 +3,7 @@
 import type { Deps } from "./engine";
 import { ImapInbox, SmtpMailer } from "./mail";
 import { makeLlmParser } from "./parse";
+import { makeSheetPusher } from "./sheets";
 import { PostgresStore } from "./store-postgres";
 
 export interface ConfigStatus {
@@ -10,6 +11,7 @@ export interface ConfigStatus {
   smtp: boolean;
   imap: boolean;
   llm: boolean;
+  sheet: boolean;
   missing: string[];
 }
 
@@ -26,7 +28,8 @@ export function configStatus(): ConfigStatus {
   const smtp = need(["SMTP_HOST", "SMTP_USER", "SMTP_PASS"]);
   const imap = need(["IMAP_HOST", "IMAP_USER", "IMAP_PASS"]);
   const llm = !!env("ANTHROPIC_API_KEY");
-  return { database, smtp, imap, llm, missing };
+  const sheet = !!env("SHEETS_WEBHOOK_URL") && !!env("SHEETS_WEBHOOK_TOKEN");
+  return { database, smtp, imap, llm, sheet, missing };
 }
 
 export class ConfigError extends Error {}
@@ -55,5 +58,6 @@ export async function getDeps(): Promise<Deps> {
       })
     : null;
   const parser = c.llm ? makeLlmParser(env("ANTHROPIC_API_KEY"), env("ANTHROPIC_MODEL") || "claude-haiku-5-5") : null;
-  return { store, mailer, inbox, parser };
+  const sheet = c.sheet ? makeSheetPusher(env("SHEETS_WEBHOOK_URL"), env("SHEETS_WEBHOOK_TOKEN")) : null;
+  return { store, mailer, inbox, parser, sheet };
 }

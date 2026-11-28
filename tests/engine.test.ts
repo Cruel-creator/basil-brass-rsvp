@@ -351,6 +351,38 @@ describe("full run", () => {
     expect(confirm.text).toContain("CONFIRMED for 2 people");
   });
 
+  it("copies the final headcount to the Google Sheet once, retrying on failure", async () => {
+    const h = harness();
+    const pushed: Parameters<NonNullable<Deps["sheet"]>>[0][] = [];
+    let fail = true;
+    h.deps.sheet = async (p) => {
+      if (fail) {
+        fail = false;
+        throw new Error("sheet down");
+      }
+      pushed.push(p);
+    };
+    await createEventFromUpload(h.deps, await buildWorkbook([g("G001"), g("G002", "Yes")], EVENT), "r.xlsx");
+    h.advance(1);
+    h.reply("g001@guest.test", "Yes, coming with my wife. She is vegetarian.");
+    await tick(h.deps);
+    h.advance(50);
+    await tick(h.deps); // closes; first Sheet push fails
+    const ev = [...h.store.events.values()][0];
+    expect(ev.sheetError).toMatch(/sheet down/);
+    // The host email does not wait for the Sheet.
+    expect(h.sentTo(HOST).some((m) => m.subject === "[EV-01] Final headcount")).toBe(true);
+
+    h.advance(1);
+    await tick(h.deps); // retried and succeeds
+    h.advance(1);
+    await tick(h.deps); // not pushed again
+    expect(pushed).toHaveLength(1);
+    expect(pushed[0]).toMatchObject({ eventCode: "EV-01", total: 2, dietary: { Vegetarian: 1 } });
+    expect(pushed[0].guests.map((x) => `${x.guestCode}|${x.status}|${x.count}`)).toEqual(["G001|ATTENDING|2", "G002|NO_REPLY|0"]);
+    expect([...h.store.events.values()][0].sheetSyncedAt).toBeTruthy();
+  });
+
   it("refuses a second upload of an event that is still running", async () => {
     const h = harness();
     const wb = await buildWorkbook([g("G001")], EVENT);

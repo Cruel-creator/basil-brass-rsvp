@@ -51,6 +51,12 @@ External cron (1/min) / status page / button ─► /api/tick
 4. Copy `.env.example` to `.env.local` and fill it in. On Vercel, add the same variables under Project → Settings → Environment Variables.
 5. **Scheduler:** Vercel's Hobby plan can't run jobs every minute, so create a free job at an external cron service (e.g. cron-job.org) that calls `GET https://<your-app>.vercel.app/api/tick` **every minute**. The event page also ticks every 30 s while open, and has a "Check inbox & send now" button.
 
+6. **Google Sheet (optional):** every closed event can also be copied into a Google Sheet: one tab per event (guest rows, total, dietary counts) plus a **Summary** tab.
+   - Generate a random token and set it as `SHEETS_WEBHOOK_TOKEN` on Vercel.
+   - In your Sheet: **Extensions → Apps Script**, paste `scripts/google-sheet.gs`, set `TOKEN` to the same value, save.
+   - **Deploy → New deployment → Web app**, Execute as **Me**, access **Anyone**. Copy the Web app URL into `SHEETS_WEBHOOK_URL` on Vercel and redeploy.
+   - The host email is still the source of truth; if the Sheet is unreachable, the app retries every minute and shows the error on the event page.
+
 ```bash
 npm install
 npm run dev        # http://localhost:3000

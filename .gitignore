@@ -20,3 +20,6 @@ BUILD_SPEC.md
 .vercel
 .env*
 !.env.example
+
+# Apps Script copy with the real token (never commit)
+*.local.gs
