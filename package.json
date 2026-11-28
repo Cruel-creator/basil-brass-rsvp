@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "db:init": "tsx scripts/db-init.ts",
-    "make:template": "tsx scripts/make-template.ts"
+    "make:template": "tsx scripts/make-template.ts",
+    "make:test-files": "tsx scripts/make-test-files.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.60.0",

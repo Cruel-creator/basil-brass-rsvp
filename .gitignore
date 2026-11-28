@@ -28,3 +28,6 @@ BUILD_SPEC.md
 # design review captures (local only)
 .impeccable/
 .playwright-cli/
+
+# generated test rosters (contain real addresses)
+test-files/
