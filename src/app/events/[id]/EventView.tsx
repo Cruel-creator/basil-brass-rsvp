@@ -160,7 +160,7 @@ export default function EventView({ id }: { id: string }) {
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
         <div className="stagger grid gap-6">
           {report && <ReportCard report={report} capacity={e.capacity} />}
-          {report?.email && <HostEmail email={report.email} />}
+          {report?.email && <HostEmail email={report.email} names={report.rows.map((r) => [r.guestCode, r.name])} />}
           <SeatMap plan={seatPlan} capacity={e.capacity} closed={closed} />
         </div>
         <div className="animate-rise [animation-delay:120ms] lg:sticky lg:top-20">

@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   description: "Upload a guest list. Get a headcount you can trust, with a dietary summary, without chasing a single guest.",
 };
 
-export const viewport: Viewport = { themeColor: "#f6f7f4" };
+export const viewport: Viewport = { themeColor: "#f3eee3" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

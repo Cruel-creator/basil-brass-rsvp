@@ -11,14 +11,15 @@
   /* Display voice: headlines and the numbers that matter. Geist stays the working face. */
   --font-display: var(--font-fraunces), ui-serif, Georgia, serif;
 
-  --color-canvas: #f6f7f4;
-  --color-surface: #ffffff;
-  --color-sunken: #eef1ec;
+  /* Linen: warm ivory paper that picks up the brass; cards read as cream stock, not plain white. */
+  --color-canvas: #f3eee3;
+  --color-surface: #fffcf5;
+  --color-sunken: #ebe4d5;
   --color-ink: #13201a;
   --color-ink-muted: #45524b;
-  --color-ink-subtle: #66726b;
-  --color-hairline: #e1e6e0;
-  --color-hairline-strong: #cdd5cd;
+  --color-ink-subtle: #5e6962;
+  --color-hairline: #e3dac7;
+  --color-hairline-strong: #d3c8b1;
 
   --color-basil: #2c6a4d;
   --color-basil-strong: #22553d;

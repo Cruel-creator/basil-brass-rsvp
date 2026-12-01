@@ -159,16 +159,28 @@ export function LiveBand({ data }: { data: EventView }) {
 const PREVIEW_LINES = 14;
 
 /** The Final headcount as it landed in the host's inbox, with copy and download. */
-export function HostEmail({ email }: { email: NonNullable<NonNullable<EventView["report"]>["email"]> }) {
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * The email itself keeps guest IDs (the case's required "G001 | ATTENDING | 2" format);
+ * on screen we can read it with names in their place.
+ */
+function withNames(body: string, names: [string, string][]): string {
+  return names.reduce((text, [code, name]) => text.replace(new RegExp(`(^|[^\\w-])${escapeRe(code)}(?![\\w-])`, "gm"), `$1${name}`), body);
+}
+
+export function HostEmail({ email, names }: { email: NonNullable<NonNullable<EventView["report"]>["email"]>; names: [string, string][] }) {
   const [copied, setCopied] = useState(false);
   const [open, setOpen] = useState(false);
-  const lines = email.body.split("\n");
+  const [asSent, setAsSent] = useState(false);
+  const text = asSent ? email.body : withNames(email.body, names);
+  const lines = text.split("\n");
   const long = lines.length > PREVIEW_LINES + 2;
-  const body = long && !open ? lines.slice(0, PREVIEW_LINES).join("\n") : email.body;
+  const body = long && !open ? lines.slice(0, PREVIEW_LINES).join("\n") : text;
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(email.body);
+      await navigator.clipboard.writeText(text);
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch {
@@ -177,7 +189,7 @@ export function HostEmail({ email }: { email: NonNullable<NonNullable<EventView[
   }
 
   function download() {
-    const url = URL.createObjectURL(new Blob([email.body], { type: "text/plain;charset=utf-8" }));
+    const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
     const a = document.createElement("a");
     a.href = url;
     a.download = `${email.subject.replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-") || "final-headcount"}.txt`;
@@ -203,8 +215,31 @@ export function HostEmail({ email }: { email: NonNullable<NonNullable<EventView[
           </p>
         </div>
       </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 px-5 pt-4 sm:px-6">
+        <div role="radiogroup" aria-label="Show guests as" className="inline-flex rounded-full bg-sunken p-0.5 text-[12.5px]">
+          {[
+            { v: false, label: "Guest names" },
+            { v: true, label: "As emailed (IDs)" },
+          ].map((o) => (
+            <button
+              key={o.label}
+              type="button"
+              role="radio"
+              aria-checked={asSent === o.v}
+              onClick={() => setAsSent(o.v)}
+              className={cn(
+                "h-7 rounded-full px-3 font-medium transition-[background-color,color,box-shadow] duration-200",
+                asSent === o.v ? "bg-surface text-ink shadow-[var(--shadow-card)]" : "text-ink-muted hover:text-ink",
+              )}
+            >
+              {o.label}
+            </button>
+          ))}
+        </div>
+        {!asSent && <span className="text-[12px] text-ink-subtle">The host&apos;s email lists guest IDs.</span>}
+      </div>
       <div className="relative">
-        <pre className="overflow-x-auto whitespace-pre px-5 py-4 font-mono text-[12.5px] leading-[1.7] text-ink sm:px-6">{body}</pre>
+        <pre className="overflow-x-auto whitespace-pre px-5 pb-4 pt-3 font-mono text-[12.5px] leading-[1.7] text-ink sm:px-6">{body}</pre>
         {long && !open && (
           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-[linear-gradient(transparent,var(--color-surface))]" aria-hidden />
         )}
