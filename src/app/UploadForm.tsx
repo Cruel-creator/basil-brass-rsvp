@@ -17,9 +17,9 @@ interface Result {
 const MAX_BYTES = 2 * 1024 * 1024;
 
 function localCheck(f: File): string | null {
-  if (!/\.xlsx$/i.test(f.name)) return `"${f.name}" isn't an .xlsx file. Upload the Excel template.`;
+  if (!/\.xlsx$/i.test(f.name)) return `“${f.name}” isn't an .xlsx file. Upload the Excel template.`;
   if (f.size === 0) return "That file is empty.";
-  if (f.size > MAX_BYTES) return "That file is larger than 2 MB.";
+  if (f.size > MAX_BYTES) return "That file is larger than 2 MB.";
   return null;
 }
 
@@ -119,7 +119,7 @@ export default function UploadForm() {
               </span>
               <span>
                 <span className="block text-[15px] font-medium text-ink">Drop the guest list here</span>
-                <span className="block text-[13px] text-ink-subtle">or click to choose an .xlsx file (up to 2 MB)</span>
+                <span className="block text-[13px] text-ink-subtle">or click to choose an .xlsx file (up to 2 MB)</span>
               </span>
             </motion.div>
           )}
@@ -130,7 +130,7 @@ export default function UploadForm() {
         <button type="button" className="btn btn-primary" disabled={!file || busy} onClick={submit}>
           {busy ? (
             <TextShimmer duration={1.4} className="[--base-color:#cfe3d7] [--base-gradient-color:#ffffff]">
-              Checking the file and inviting guests
+              Checking the file and inviting guests…
             </TextShimmer>
           ) : (
             "Check file and start RSVPs"

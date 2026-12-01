@@ -1,7 +1,6 @@
 "use client";
 
 import { Armchair, ChatCircleDots, EnvelopeSimple, FileMagnifyingGlass, PaperPlaneTilt } from "@phosphor-icons/react";
-import { AnimatedGroup } from "@/components/motion-primitives/animated-group";
 
 const STEPS = [
   {
@@ -33,10 +32,7 @@ const STEPS = [
 
 export default function HowItWorks() {
   return (
-    <AnimatedGroup
-      as="ol"
-      asChild="li"
-      preset="blur-slide"
+    <ol
       className={[
         "relative mt-6 grid gap-6",
         // phones: vertical list with a line down the icons
@@ -46,7 +42,11 @@ export default function HowItWorks() {
       ].join(" ")}
     >
       {STEPS.map(({ icon: Icon, title, text }, i) => (
-        <div key={title} className="relative grid grid-cols-[32px_1fr] gap-4 lg:grid-cols-1 lg:gap-3">
+        <li
+          key={title}
+          className="relative grid animate-rise grid-cols-[32px_1fr] gap-4 lg:grid-cols-1 lg:gap-3"
+          style={{ animationDelay: `${i * 90}ms` }}
+        >
           <span className="relative z-10 grid size-8 place-items-center rounded-md bg-surface text-basil shadow-[var(--shadow-card)]">
             <Icon size={17} weight="duotone" aria-hidden />
           </span>
@@ -57,8 +57,8 @@ export default function HowItWorks() {
             </h3>
             <p className="mt-1 max-w-[44ch] text-[13px] leading-relaxed text-ink-subtle">{text}</p>
           </div>
-        </div>
+        </li>
       ))}
-    </AnimatedGroup>
+    </ol>
   );
 }

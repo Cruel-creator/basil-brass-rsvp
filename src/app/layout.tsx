@@ -1,16 +1,19 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import Link from "next/link";
 import { Mark } from "@/components/Mark";
+import { MotionProvider } from "@/components/MotionProvider";
 import "./globals.css";
 
 const sans = Geist({ subsets: ["latin"], variable: "--font-geist-sans", display: "swap" });
 const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono", display: "swap" });
 
 export const metadata: Metadata = {
-  title: { default: "Basil & Brass · Headcount", template: "%s · Basil & Brass" },
+  title: { default: "Basil & Brass · RSVP headcount for client events", template: "%s · Basil & Brass" },
   description: "Upload a guest list. Get a headcount you can trust, with a dietary summary, without chasing a single guest.",
 };
+
+export const viewport: Viewport = { themeColor: "#f6f7f4" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -35,7 +38,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           </div>
         </header>
         <main id="main" className="mx-auto max-w-[1200px] px-4 pb-24 pt-8 sm:px-6 sm:pt-12">
-          {children}
+          <MotionProvider>{children}</MotionProvider>
         </main>
       </body>
     </html>

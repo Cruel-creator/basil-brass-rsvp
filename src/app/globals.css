@@ -47,10 +47,14 @@
 
   --animate-pulse-soft: pulse-soft 2.4s var(--ease-ui) infinite;
   --animate-skeleton: skeleton 1.4s ease-in-out infinite;
+  --animate-rise: rise 0.5s var(--ease-out-expo) both;
 
   @keyframes pulse-soft {
     0%, 100% { opacity: 1; }
     50% { opacity: 0.45; }
+  }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(8px); }
   }
   @keyframes skeleton {
     0%, 100% { opacity: 0.55; }
@@ -64,6 +68,8 @@
     -moz-osx-font-smoothing: grayscale;
     color-scheme: light;
     scroll-behavior: smooth;
+    scroll-padding-top: 72px; /* keep focused/anchored items clear of the sticky header */
+    touch-action: manipulation;
   }
   body {
     background: var(--color-canvas);

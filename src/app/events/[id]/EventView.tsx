@@ -147,7 +147,7 @@ export default function EventView({ id }: { id: string }) {
           <div className="flex flex-col items-start gap-1.5 sm:items-end">
             <button type="button" className="btn btn-quiet" onClick={runTick} disabled={ticking}>
               <ArrowsClockwise size={15} className={ticking ? "animate-spin" : ""} aria-hidden />
-              {ticking ? <TextShimmer duration={1.2}>Checking inbox</TextShimmer> : "Check inbox now"}
+              {ticking ? <TextShimmer duration={1.2}>Checking inbox…</TextShimmer> : "Check inbox now"}
             </button>
             <span className="text-[12px] text-ink-subtle tnum" aria-live="polite">
               {lastTick ?? `Reminders every ${e.gapMin} min, at most 2`}
