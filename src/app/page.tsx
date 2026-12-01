@@ -1,5 +1,6 @@
 import { ArrowRight } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
+import { Suspense } from "react";
 import { StatusChip } from "@/components/StatusChip";
 import { configStatus, getDeps } from "@/lib/deps";
 import { type EventCard, eventCard } from "@/lib/view";
@@ -64,54 +65,11 @@ function Faces({ people, dark }: { people: EventCard["people"]; dark: boolean })
   );
 }
 
-export default async function Home() {
-  const cfg = configStatus();
-  const events = cfg.database ? await recentEvents() : [];
-  const ready = cfg.database && cfg.smtp && cfg.imap;
-
+/** Streams in after the page shell, so the landing page never waits on the database. */
+async function RecentEvents() {
+  const events = await recentEvents();
+  if (!events.length) return null;
   return (
-    <div className="flex flex-col gap-16 sm:gap-20">
-      <section aria-labelledby="start" className="mx-auto w-full max-w-[720px] text-center">
-        <h1 id="start" className="font-display text-[44px] font-[450] leading-[1.02] tracking-[-0.03em] text-ink sm:text-[72px]">
-          <span className="block">Send the list.</span>
-          <span className="block italic text-basil">We&apos;ll chase the RSVPs.</span>
-        </h1>
-        <p className="mx-auto mt-6 max-w-[54ch] text-[17px] leading-relaxed text-ink-muted">
-          Upload one event&apos;s guest list. We email every guest, chase the ones who don&apos;t reply, read their answers,
-          keep to the venue&apos;s capacity, and send the host one <span className="font-medium text-ink">Final headcount</span>{" "}
-          with a dietary summary when RSVPs close.
-        </p>
-
-        {!ready && (
-          <div role="status" className="mt-8 rounded-lg bg-danger-soft px-4 py-3 text-left text-[14px] text-danger">
-            Uploads can&apos;t start yet: the server is missing {cfg.missing.join(", ")}.
-          </div>
-        )}
-
-        <div className="mt-10 text-left">
-          <UploadForm />
-        </div>
-
-        <p className="mt-4 text-[13px] text-ink-subtle">
-          Need the format?{" "}
-          <a href="/api/template" className="font-medium text-basil underline hover:text-basil-strong">
-            Download the Excel template
-          </a>
-        </p>
-      </section>
-
-      <section aria-labelledby="flow" className="relative overflow-hidden rounded-[24px] bg-basil-deep px-6 py-9 text-canvas shadow-[var(--shadow-lift)] sm:px-10 sm:py-12">
-        <div
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(640px_300px_at_100%_0%,rgb(195_154_60/0.16),transparent_70%),radial-gradient(520px_280px_at_0%_100%,rgb(63_138_100/0.28),transparent_70%)]"
-          aria-hidden
-        />
-        <h2 id="flow" className="font-display relative text-[28px] font-[450] leading-tight tracking-[-0.02em] sm:text-[34px]">
-          What happens after you upload
-        </h2>
-        <HowItWorks />
-      </section>
-
-      {events.length > 0 && (
         <section aria-labelledby="recent">
           <div className="flex items-baseline justify-between">
             <h2 id="recent" className="card-title">
@@ -187,6 +145,72 @@ export default async function Home() {
             })}
           </ul>
         </section>
+  );
+}
+
+function RecentSkeleton() {
+  return (
+    <section aria-label="Loading recent events" aria-busy="true">
+      <div className="h-5 w-36 animate-skeleton rounded-md bg-hairline" />
+      <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="panel h-[214px] animate-skeleton" />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+export default function Home() {
+  const cfg = configStatus();
+  const ready = cfg.database && cfg.smtp && cfg.imap;
+
+  return (
+    <div className="flex flex-col gap-16 sm:gap-20">
+      <section aria-labelledby="start" className="mx-auto w-full max-w-[720px] text-center">
+        <h1 id="start" className="font-display text-[44px] font-[450] leading-[1.02] tracking-[-0.03em] text-ink sm:text-[72px]">
+          <span className="block">Send the list.</span>
+          <span className="block italic text-basil">We&apos;ll chase the RSVPs.</span>
+        </h1>
+        <p className="mx-auto mt-6 max-w-[54ch] text-[17px] leading-relaxed text-ink-muted">
+          Upload one event&apos;s guest list. We email every guest, chase the ones who don&apos;t reply, read their answers,
+          keep to the venue&apos;s capacity, and send the host one <span className="font-medium text-ink">Final headcount</span>{" "}
+          with a dietary summary when RSVPs close.
+        </p>
+
+        {!ready && (
+          <div role="status" className="mt-8 rounded-lg bg-danger-soft px-4 py-3 text-left text-[14px] text-danger">
+            Uploads can&apos;t start yet: the server is missing {cfg.missing.join(", ")}.
+          </div>
+        )}
+
+        <div className="mt-10 text-left">
+          <UploadForm />
+        </div>
+
+        <p className="mt-4 text-[13px] text-ink-subtle">
+          Need the format?{" "}
+          <a href="/api/template" className="font-medium text-basil underline hover:text-basil-strong">
+            Download the Excel template
+          </a>
+        </p>
+      </section>
+
+      <section aria-labelledby="flow" className="relative overflow-hidden rounded-[24px] bg-basil-deep px-6 py-9 text-canvas shadow-[var(--shadow-lift)] sm:px-10 sm:py-12">
+        <div
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(640px_300px_at_100%_0%,rgb(195_154_60/0.16),transparent_70%),radial-gradient(520px_280px_at_0%_100%,rgb(63_138_100/0.28),transparent_70%)]"
+          aria-hidden
+        />
+        <h2 id="flow" className="font-display relative text-[28px] font-[450] leading-tight tracking-[-0.02em] sm:text-[34px]">
+          What happens after you upload
+        </h2>
+        <HowItWorks />
+      </section>
+
+      {cfg.database && (
+        <Suspense fallback={<RecentSkeleton />}>
+          <RecentEvents />
+        </Suspense>
       )}
     </div>
   );
