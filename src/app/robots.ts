@@ -4,5 +4,6 @@ import type { MetadataRoute } from "next";
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: [{ userAgent: "*", allow: "/", disallow: ["/events/", "/api/"] }],
+    sitemap: "https://basil-brass-rsvp-ecru.vercel.app/sitemap.xml",
   };
 }
