@@ -98,6 +98,12 @@ export default function EventView({ id }: { id: string }) {
     return () => clearInterval(t);
   }, [running, runTick]);
 
+  // Title the tab with the event name once it is known.
+  const title = data && data.ok ? data.event.name : null;
+  useEffect(() => {
+    if (title) document.title = `${title} RSVPs · Basil & Brass`;
+  }, [title]);
+
   if (!data) return <Skeleton />;
   if (!data.ok)
     return (

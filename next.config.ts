@@ -22,6 +22,7 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["imapflow", "mailparser", "nodemailer", "exceljs", "postgres"],
   async headers() {
     return [
+      { source: "/events/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] },
       {
         source: "/:path*",
         headers: [
