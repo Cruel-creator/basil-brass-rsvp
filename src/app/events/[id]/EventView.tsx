@@ -6,27 +6,10 @@ import { useCallback, useEffect, useState } from "react";
 import { TextShimmer } from "@/components/motion-primitives/text-shimmer";
 import { StatusChip } from "@/components/StatusChip";
 import type { EventView as View } from "@/lib/view";
+import { HostEmail, LiveBand, RsvpBar } from "./overview";
 import { GuestTable, ReportCard, SeatMap, Timeline, fmtTime } from "./parts";
 
 type Data = (View & { ok: true }) | { ok: false; error: string };
-
-function Countdown({ to }: { to: string | null }) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, []);
-  if (!to) return <span>starts with the first invitation</span>;
-  const ms = Date.parse(to) - now;
-  if (ms <= 0) return <span className="font-medium text-ink">closing now</span>;
-  const m = Math.floor(ms / 60000);
-  const s = Math.floor((ms % 60000) / 1000);
-  return (
-    <span className="font-medium text-ink tnum">
-      {m}:{String(s).padStart(2, "0")} left
-    </span>
-  );
-}
 
 function Skeleton() {
   const bar = "rounded-md bg-hairline animate-skeleton";
@@ -139,13 +122,7 @@ export default function EventView({ id }: { id: string }) {
             <span aria-hidden>·</span>
             <span className="tnum"><b className="font-semibold text-ink">{stats.emailsSent}</b> emails sent</span>
             <span aria-hidden>·</span>
-            {closed ? (
-              <span>Closed {fmtTime(e.closedAt, true)}</span>
-            ) : (
-              <span>
-                RSVPs close {e.closesAt ? fmtTime(e.closesAt, true) : "soon"} · <Countdown to={e.closesAt} />
-              </span>
-            )}
+            {closed ? <span>Closed {fmtTime(e.closedAt, true)}</span> : <span>RSVPs close {e.closesAt ? fmtTime(e.closesAt, true) : "after the first invitation"}</span>}
           </p>
         </div>
 
@@ -170,9 +147,20 @@ export default function EventView({ id }: { id: string }) {
         </ul>
       )}
 
-      <div className="mt-9 grid items-start gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+      {!closed && (
+        <div className="mt-8 animate-rise">
+          <LiveBand data={data} />
+        </div>
+      )}
+
+      <div className="mt-6 animate-rise [animation-delay:60ms]">
+        <RsvpBar data={data} />
+      </div>
+
+      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
         <div className="stagger grid gap-6">
           {report && <ReportCard report={report} capacity={e.capacity} />}
+          {report?.email && <HostEmail email={report.email} />}
           <SeatMap plan={seatPlan} capacity={e.capacity} closed={closed} />
         </div>
         <div className="animate-rise [animation-delay:120ms] lg:sticky lg:top-20">
@@ -181,7 +169,7 @@ export default function EventView({ id }: { id: string }) {
       </div>
 
       <div className="mt-6 animate-rise [animation-delay:240ms]">
-        <GuestTable guests={guests} closed={closed} />
+        <GuestTable guests={guests} closed={closed} plan={seatPlan} />
       </div>
     </div>
   );

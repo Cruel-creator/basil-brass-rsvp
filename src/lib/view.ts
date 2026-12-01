@@ -161,6 +161,37 @@ function buildTimeline(b: EventBundle, names: Map<string, string>): TimelineItem
   return items.sort((a, b) => a.at.localeCompare(b.at) || Number(!!a.upcoming) - Number(!!b.upcoming));
 }
 
+/**
+ * What happens next while RSVPs are open: the earliest reminder still due before close
+ * (mirrors the engine's reminder rule) and who was sent the clarifying question.
+ */
+function liveView(b: EventBundle, names: Map<string, string>) {
+  const { event, guests, outbox } = b;
+  if (event.status === "CLOSED" || !event.closesAt) return null;
+  const closes = Date.parse(event.closesAt);
+  const gapMs = event.gapMin * 60_000;
+  const due: { at: number; name: string; seq: number }[] = [];
+  for (const g of guests) {
+    if (g.replied || g.optedOut || g.unreachable || !g.inviteSentAt || g.remindersSent >= 2) continue;
+    const n = g.remindersSent + 1;
+    const last = outbox
+      .filter((o) => o.guestId === g.id && o.kind === "REMINDER")
+      .map((o) => Date.parse(o.sentAt ?? o.createdAt))
+      .sort((x, y) => y - x)[0];
+    const at = Math.max(Date.parse(g.inviteSentAt) + gapMs * n, last === undefined ? 0 : last + gapMs);
+    if (at < closes) due.push({ at, name: names.get(g.id) ?? g.name, seq: n });
+  }
+  due.sort((x, y) => x.at - y.at);
+  const first = due[0];
+  // Reminders due within the same minute go out together.
+  const batch = first ? due.filter((d) => d.at - first.at < 60_000) : [];
+  return {
+    nextReminder: first ? { at: new Date(first.at).toISOString(), names: batch.map((d) => d.name), seq: first.seq } : null,
+    clarifying: guests.filter((g) => g.rsvp === "CLARIFYING").map((g) => names.get(g.id) ?? g.name),
+    waiting: guests.filter((g) => !g.replied && !g.optedOut && !g.unreachable).length,
+  };
+}
+
 export function eventView(b: EventBundle) {
   const { event, guests, outbox } = b;
   const closed = event.status === "CLOSED";
@@ -196,6 +227,7 @@ export function eventView(b: EventBundle) {
       emailsPending: outbox.filter((o) => o.status === "PENDING").length,
     },
     seatPlan: plan,
+    live: liveView(b, names),
     timeline: buildTimeline(b, names),
     guests: ordered.map((g) => ({
       guestCode: g.guestCode,
@@ -233,3 +265,18 @@ export function eventView(b: EventBundle) {
 }
 
 export type EventView = ReturnType<typeof eventView>;
+
+/** Summary for a recent-event card: replies, seats taken, and who is (or would be) seated. */
+export function eventCard(b: EventBundle) {
+  const v = eventView(b);
+  const seated = v.seatPlan.filter((p) => p.status === "seated");
+  const byCode = new Map(v.guests.map((g) => [g.guestCode, g]));
+  return {
+    replied: v.stats.replied,
+    guests: v.stats.guests,
+    seated: v.stats.seated,
+    capacity: v.event.capacity,
+    people: seated.map((p) => ({ name: byCode.get(p.guestCode)?.name ?? p.firstName, vip: p.vip })),
+  };
+}
+export type EventCard = ReturnType<typeof eventCard>;

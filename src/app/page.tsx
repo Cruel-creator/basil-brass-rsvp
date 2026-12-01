@@ -2,27 +2,66 @@ import { ArrowRight } from "@phosphor-icons/react/dist/ssr";
 import Link from "next/link";
 import { StatusChip } from "@/components/StatusChip";
 import { configStatus, getDeps } from "@/lib/deps";
-import { fmtIst } from "@/lib/templates";
+import { type EventCard, eventCard } from "@/lib/view";
 import HowItWorks from "./HowItWorks";
 import UploadForm from "./UploadForm";
 
 export const dynamic = "force-dynamic";
 
+/** Recent events with the numbers each card shows (replies, seats, who's seated). */
 async function recentEvents() {
   try {
     const deps = await getDeps();
-    return await deps.store.listEvents(8);
+    const events = await deps.store.listEvents(6);
+    return await Promise.all(
+      events.map(async (e) => {
+        const b = await deps.store.loadBundle(e.id).catch(() => null);
+        return { event: e, card: b ? eventCard(b) : null };
+      }),
+    );
   } catch {
     return [];
   }
 }
 
-/** "1 Dec" parts for the date tile, in India time. */
-function dayMonth(iso: string | null) {
-  if (!iso) return { day: "–", month: "" };
-  const d = new Date(iso);
-  const part = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", ...o }).format(d);
-  return { day: part({ day: "numeric" }), month: part({ month: "short" }) };
+const shortDate = (iso: string | null) =>
+  iso ? new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short" }).format(new Date(iso)) : "";
+const shortTime = (iso: string | null) =>
+  iso ? new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(iso)) : "";
+
+function initials(name: string) {
+  const p = name.trim().split(/\s+/).filter(Boolean);
+  return ((p[0]?.[0] ?? "") + (p.length > 1 ? p[p.length - 1][0] : "")).toUpperCase() || "?";
+}
+
+/** Up to three faces of who is seated, then "+N". */
+function Faces({ people, dark }: { people: EventCard["people"]; dark: boolean }) {
+  const shown = people.slice(0, 3);
+  const more = people.length - shown.length;
+  if (!people.length) return <span className={dark ? "text-[12.5px] text-basil-tint" : "text-[12.5px] text-ink-subtle"}>No one seated yet</span>;
+  const ring = dark ? "ring-basil-deep" : "ring-surface";
+  return (
+    <span className="flex">
+      {shown.map((p, i) => (
+        <span
+          key={i}
+          title={p.name}
+          className={[
+            "-ml-2 grid size-8 place-items-center rounded-full text-[11px] font-semibold ring-2 first:ml-0",
+            ring,
+            p.vip ? "bg-brass-soft text-brass" : dark ? "bg-[#2c5a43] text-basil-tint" : "bg-basil-soft text-basil-strong",
+          ].join(" ")}
+        >
+          {initials(p.name)}
+        </span>
+      ))}
+      {more > 0 && (
+        <span className={["-ml-2 grid size-8 place-items-center rounded-full text-[11px] font-semibold ring-2", ring, dark ? "bg-[#24493a] text-basil-tint" : "bg-sunken text-ink-subtle"].join(" ")}>
+          +{more}
+        </span>
+      )}
+    </span>
+  );
 }
 
 export default async function Home() {
@@ -80,42 +119,68 @@ export default async function Home() {
             </h2>
             <span className="text-[13px] text-ink-subtle tnum">{events.length} shown</span>
           </div>
-          <ul className="panel mt-4 divide-y divide-hairline overflow-hidden">
-            {events.map((e) => {
-              const when = dayMonth(e.closedAt ?? e.closesAt ?? e.createdAt);
+          <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {events.map(({ event: e, card }, i) => {
               const live = e.status === "RUNNING";
+              const pct = card && card.guests ? Math.round((card.replied / card.guests) * 100) : 0;
               return (
-                <li key={e.id}>
+                <li key={e.id} className="animate-rise" style={{ animationDelay: `${i * 60}ms` }}>
                   <Link
                     href={`/events/${e.id}`}
-                    className="group grid grid-cols-[44px_1fr_auto] items-center gap-x-4 px-4 py-3 no-underline transition-[background-color] duration-200 hover:bg-basil-soft/45 sm:grid-cols-[44px_1fr_auto_20px] sm:px-5"
+                    className={[
+                      "group relative flex h-full flex-col overflow-hidden rounded-[var(--radius-xl)] p-5 no-underline",
+                      "transition-[translate,box-shadow] duration-300 ease-[var(--ease-out-expo)] hover:-translate-y-1",
+                      live
+                        ? "bg-basil-deep text-canvas shadow-[var(--shadow-lift)]"
+                        : "bg-surface text-ink shadow-[var(--shadow-card)] hover:shadow-[var(--shadow-lift)]",
+                    ].join(" ")}
                   >
-                    <span
-                      className={
-                        live
-                          ? "grid size-11 place-content-center rounded-lg bg-basil text-center text-canvas shadow-[var(--shadow-card)]"
-                          : "grid size-11 place-content-center rounded-lg bg-sunken text-center text-ink shadow-[inset_0_0_0_1px_var(--color-hairline)] transition-colors duration-200 group-hover:bg-surface"
-                      }
-                      aria-hidden
-                    >
-                      <span className="font-display text-[19px] font-medium leading-none tnum">{when.day}</span>
-                      <span className={live ? "mt-0.5 text-[9.5px] font-semibold uppercase tracking-[0.08em] text-basil-tint" : "mt-0.5 text-[9.5px] font-semibold uppercase tracking-[0.08em] text-ink-subtle"}>
-                        {when.month}
+                    {live && (
+                      <span
+                        className="pointer-events-none absolute inset-0 bg-[radial-gradient(360px_200px_at_100%_0%,rgb(195_154_60/0.2),transparent_70%)]"
+                        aria-hidden
+                      />
+                    )}
+                    <span className="relative flex items-center justify-between gap-3">
+                      {live ? (
+                        <span className="inline-flex h-6 items-center gap-1.5 rounded-full bg-[rgb(201_223_210/0.14)] px-2.5 text-[12px] font-medium text-basil-tint">
+                          <i className="block size-1.5 animate-pulse-soft rounded-full bg-[#7fd1a4]" aria-hidden />
+                          Collecting RSVPs
+                        </span>
+                      ) : (
+                        <StatusChip status={e.status} />
+                      )}
+                      <span className={["text-[12.5px] tnum", live ? "text-basil-tint" : "text-ink-subtle"].join(" ")}>
+                        {live ? (e.closesAt ? `closes ${shortTime(e.closesAt)}` : "starting") : shortDate(e.closedAt ?? e.createdAt)}
                       </span>
                     </span>
-                    <span className="min-w-0">
-                      <span className="block truncate text-[14.5px] font-medium text-ink">{e.name}</span>
-                      <span className="mt-0.5 block truncate text-[12.5px] text-ink-subtle tnum">
-                        {e.status === "CLOSED" ? "Closed " : "Closes "}
-                        {fmtIst(e.closedAt ?? e.closesAt)}
-                      </span>
-                    </span>
-                    <StatusChip status={e.status} />
-                    <ArrowRight
-                      size={16}
-                      className="hidden text-ink-subtle transition-[translate,color] duration-200 ease-[var(--ease-out-expo)] group-hover:translate-x-1 group-hover:text-basil sm:block"
-                      aria-hidden
-                    />
+
+                    <span className="font-display relative mt-4 line-clamp-2 text-[21px] font-[450] leading-[1.15] tracking-[-0.015em]">{e.name}</span>
+
+                    {card && (
+                      <>
+                        <span className="relative mt-auto flex items-end justify-between gap-3 pt-6">
+                          <Faces people={card.people} dark={live} />
+                          <span className="text-right">
+                            <span className="font-display block text-[32px] leading-none tnum">{card.seated}</span>
+                            <span className={["mt-1 block text-[12px] tnum", live ? "text-basil-tint" : "text-ink-subtle"].join(" ")}>
+                              of {card.capacity} seats{live ? " so far" : ""}
+                            </span>
+                          </span>
+                        </span>
+                        <span className={["relative mt-4 block h-1.5 overflow-hidden rounded-full", live ? "bg-[rgb(201_223_210/0.15)]" : "bg-sunken"].join(" ")} aria-hidden>
+                          <span className={["block h-full rounded-full", live ? "bg-brass-bright" : "bg-basil"].join(" ")} style={{ width: `${pct}%` }} />
+                        </span>
+                        <span className={["relative mt-2 flex items-center justify-between text-[12.5px] tnum", live ? "text-basil-tint" : "text-ink-subtle"].join(" ")}>
+                          {card.replied} of {card.guests} replied
+                          <ArrowRight
+                            size={15}
+                            className={["transition-[translate,color] duration-300 ease-[var(--ease-out-expo)] group-hover:translate-x-1", live ? "group-hover:text-canvas" : "group-hover:text-basil"].join(" ")}
+                            aria-hidden
+                          />
+                        </span>
+                      </>
+                    )}
                   </Link>
                 </li>
               );

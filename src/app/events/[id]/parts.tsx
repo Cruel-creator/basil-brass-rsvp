@@ -3,13 +3,12 @@
 import {
   Armchair,
   BellRinging,
-  CaretRight,
   ChatCircleText,
   Check,
   ClipboardText,
   Clock,
-  Copy,
   LockSimple,
+  MagnifyingGlass,
   PaperPlaneTilt,
   Question,
   Robot,
@@ -252,19 +251,7 @@ const STATUS_WORDS: Record<string, string> = {
 };
 
 export function ReportCard({ report, capacity }: { report: NonNullable<EventView["report"]>; capacity: number }) {
-  const [copied, setCopied] = useState(false);
   const counts = report.rows.reduce<Record<string, number>>((m, r) => ({ ...m, [r.status]: (m[r.status] ?? 0) + 1 }), {});
-
-  async function copy() {
-    if (!report.email) return;
-    try {
-      await navigator.clipboard.writeText(report.email.body);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
-    } catch {
-      setCopied(false);
-    }
-  }
 
   return (
     <section aria-labelledby="final" className="panel overflow-hidden">
@@ -344,21 +331,6 @@ export function ReportCard({ report, capacity }: { report: NonNullable<EventView
           )}
         </div>
       </div>
-
-      {report.email && (
-        <details className="group border-t border-hairline">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-3.5 text-[13px] font-medium text-ink-muted hover:text-ink sm:px-6">
-            <span>Exact email text · {report.email.subject}</span>
-            <CaretRight size={14} weight="bold" className="text-ink-subtle transition-[rotate] duration-200 group-open:rotate-90" aria-hidden />
-          </summary>
-          <div className="relative bg-canvas px-5 pb-5 pt-1 sm:px-6">
-            <button type="button" onClick={copy} className="btn btn-quiet absolute right-5 top-2 min-h-8 px-2.5 text-[12.5px] sm:right-6">
-              {copied ? <Check size={14} weight="bold" aria-hidden /> : <Copy size={14} aria-hidden />} {copied ? "Copied" : "Copy"}
-            </button>
-            <pre className="overflow-x-auto whitespace-pre font-mono text-[12.5px] leading-relaxed text-ink">{report.email.body}</pre>
-          </div>
-        </details>
-      )}
     </section>
   );
 }
@@ -379,21 +351,103 @@ function dietarySummary(items: string[]): string {
   return [...counts].map(([d, n]) => (n > 1 ? `${d} ×${n}` : d)).join(", ");
 }
 
-export function GuestTable({ guests, closed }: { guests: EventView["guests"]; closed: boolean }) {
+type Guest = EventView["guests"][number];
+type Bucket = "attending" | "waitlisted" | "declined" | "noreply";
+type Tab = Bucket | "all" | "vip";
+
+/** Where a guest stands: the final status once closed, otherwise their reply and the live seat plan. */
+export function bucketOf(g: Guest, closed: boolean, waitlisted: Set<string>): Bucket {
+  if (closed) {
+    if (g.finalStatus === "ATTENDING") return "attending";
+    if (g.finalStatus === "WAITLISTED") return "waitlisted";
+    if (g.finalStatus === "DECLINED") return "declined";
+    return "noreply";
+  }
+  if (g.rsvp === "YES") return waitlisted.has(g.guestCode) ? "waitlisted" : "attending";
+  if (g.rsvp === "NO" || g.rsvp === "NOT_ATTENDING") return "declined";
+  return "noreply";
+}
+
+/** Two pips, one per reminder, brass once sent. */
+function ReminderPips({ sent, clarify }: { sent: number; clarify: boolean }) {
+  return (
+    <span className="inline-flex items-center gap-1" aria-label={`${sent} of 2 reminders sent${clarify ? ", 1 clarifying question" : ""}`}>
+      {[0, 1].map((i) => (
+        <i key={i} className={cn("block h-1.5 w-5 rounded-full", i < sent ? "bg-brass-bright" : "bg-hairline-strong/70")} aria-hidden />
+      ))}
+      <span className="ml-1.5 text-[12.5px] text-ink-muted tnum" aria-hidden>
+        {sent ? `${sent} of 2 sent` : "none"}
+        {clarify ? " · 1 question" : ""}
+      </span>
+    </span>
+  );
+}
+
+export function GuestTable({ guests, closed, plan }: { guests: EventView["guests"]; closed: boolean; plan: SeatParty[] }) {
+  const [tab, setTab] = useState<Tab>("all");
+  const [query, setQuery] = useState("");
+  const waitlisted = useMemo(() => new Set(plan.filter((p) => p.status === "waitlisted").map((p) => p.guestCode)), [plan]);
+  const buckets = useMemo(() => new Map(guests.map((g) => [g.guestCode, bucketOf(g, closed, waitlisted)])), [guests, closed, waitlisted]);
+
+  const tabs: { key: Tab; label: string }[] = [
+    { key: "all", label: "All" },
+    { key: "attending", label: closed ? "Attending" : "Coming" },
+    { key: "waitlisted", label: closed ? "Waitlisted" : "Over capacity" },
+    { key: "declined", label: closed ? "Declined" : "Not coming" },
+    { key: "noreply", label: closed ? "No reply" : "Waiting" },
+    { key: "vip", label: "VIPs" },
+  ];
+  const inTab = (g: Guest, k: Tab) => k === "all" || (k === "vip" ? g.vip : buckets.get(g.guestCode) === k);
+  const q = query.trim().toLowerCase();
+  const shown = guests.filter((g) => inTab(g, tab) && (!q || g.name.toLowerCase().includes(q) || g.dietary.some((d) => d.toLowerCase().includes(q))));
+
   return (
     <section aria-labelledby="guests" className="panel overflow-hidden">
-      <div className="flex items-baseline justify-between p-5 pb-3 sm:px-6">
-        <h2 id="guests" className="card-title">
+      <div className="flex flex-wrap items-end gap-x-6 gap-y-2 border-b border-hairline px-5 pt-5 sm:px-6">
+        <h2 id="guests" className="card-title pb-3.5">
           Guests
         </h2>
-        <span className="text-[13px] text-ink-subtle tnum">
-          {guests.filter((g) => g.replied).length} of {guests.length} replied
-        </span>
+        <div role="tablist" aria-label="Filter guests" className="-mb-px flex max-w-full gap-5 overflow-x-auto text-[13.5px]">
+          {tabs.map((t) => {
+            const n = guests.filter((g) => inTab(g, t.key)).length;
+            const on = tab === t.key;
+            return (
+              <button
+                key={t.key}
+                type="button"
+                role="tab"
+                aria-selected={on}
+                onClick={() => setTab(t.key)}
+                disabled={n === 0 && t.key !== "all"}
+                className={cn(
+                  "flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 pb-3 transition-[color,border-color] duration-200 disabled:cursor-default disabled:opacity-40",
+                  on ? "border-basil font-medium text-ink" : "border-transparent text-ink-muted hover:text-ink",
+                  t.key === "vip" && !on && "text-brass hover:text-brass",
+                )}
+              >
+                {t.key === "vip" && <Star size={11} weight="fill" className="text-brass-bright" aria-hidden />}
+                {t.label}
+                <span className="text-[12px] text-ink-subtle tnum">{n}</span>
+              </button>
+            );
+          })}
+        </div>
+        <label className="relative mb-3 w-full sm:ml-auto sm:w-64">
+          <span className="sr-only">Search guests</span>
+          <MagnifyingGlass size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-subtle" aria-hidden />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search name or dietary…"
+            className="h-9 w-full rounded-lg bg-surface pl-9 pr-3 text-[13.5px] text-ink shadow-[inset_0_0_0_1px_var(--color-hairline-strong)] outline-none transition-[box-shadow] duration-200 placeholder:text-ink-subtle focus:shadow-[inset_0_0_0_1.5px_var(--color-basil)]"
+          />
+        </label>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[720px] text-left text-[13.5px]">
+        <table className="w-full min-w-[760px] text-left text-[13.5px]">
           <thead className="text-[12px] text-ink-subtle">
-            <tr className="border-y border-hairline bg-canvas">
+            <tr className="border-b border-hairline bg-canvas">
               <th className="px-5 py-2.5 font-medium sm:pl-6">Guest</th>
               <th className="px-3 py-2.5 font-medium">RSVP</th>
               <th className="px-3 py-2.5 text-right font-medium">Party</th>
@@ -403,7 +457,7 @@ export function GuestTable({ guests, closed }: { guests: EventView["guests"]; cl
             </tr>
           </thead>
           <tbody>
-            {guests.map((g) => (
+            {shown.map((g) => (
               <tr key={g.guestCode} className="border-b border-hairline transition-[background-color] duration-200 last:border-0 hover:bg-basil-soft/35">
                 <td className="px-5 py-3 sm:pl-6">
                   <div className="flex items-center gap-3">
@@ -436,9 +490,15 @@ export function GuestTable({ guests, closed }: { guests: EventView["guests"]; cl
                   )}
                 </td>
                 <td className="px-3 py-3 text-right font-medium tnum">{g.rsvp === "YES" ? 1 + g.plusOnes : "—"}</td>
-                <td className="max-w-[240px] px-3 py-3 text-ink-muted">{dietarySummary(g.dietary)}</td>
-                <td className="px-3 py-3 text-[12.5px] text-ink-muted tnum">
-                  {g.remindersSent}/2 reminders{g.clarifySent ? " · 1 question" : ""}
+                <td className="max-w-[240px] px-3 py-3">
+                  {g.dietary.length ? (
+                    <span className="inline-flex rounded-full bg-sunken px-2.5 py-0.5 text-[12.5px] text-ink">{dietarySummary(g.dietary)}</span>
+                  ) : (
+                    <span className="text-ink-subtle">—</span>
+                  )}
+                </td>
+                <td className="px-3 py-3">
+                  <ReminderPips sent={g.remindersSent} clarify={g.clarifySent} />
                 </td>
                 {closed && (
                   <td className="px-5 py-3 sm:pr-6">
@@ -454,6 +514,13 @@ export function GuestTable({ guests, closed }: { guests: EventView["guests"]; cl
                 )}
               </tr>
             ))}
+            {shown.length === 0 && (
+              <tr>
+                <td colSpan={closed ? 6 : 5} className="px-6 py-10 text-center text-[13.5px] text-ink-subtle">
+                  {q ? `No guests match “${query.trim()}”.` : "No guests in this group."}
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>
