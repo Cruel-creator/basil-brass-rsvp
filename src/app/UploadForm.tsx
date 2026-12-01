@@ -89,7 +89,10 @@ export default function UploadForm() {
           "group relative flex min-h-[168px] cursor-pointer flex-col items-center justify-center gap-3 rounded-lg border border-dashed px-6 py-8 text-center",
           "transition-[background-color,border-color] duration-200 ease-[var(--ease-ui)]",
           "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-basil",
-          over ? "border-basil bg-basil-soft" : "border-hairline-strong bg-canvas hover:border-basil/50 hover:bg-basil-soft/40",
+          "min-h-[196px] transition-[background-color,border-color,box-shadow] duration-300",
+          over
+            ? "border-basil bg-basil-soft shadow-[inset_0_0_0_3px_rgb(44_106_77/0.12)]"
+            : "border-basil/30 bg-[linear-gradient(180deg,var(--color-canvas),rgb(228_239_232/0.55))] hover:border-basil/60 hover:bg-basil-soft/50",
         )}
       >
         <input
@@ -102,8 +105,8 @@ export default function UploadForm() {
         <AnimatePresence mode="wait" initial={false}>
           {file ? (
             <motion.div key="file" {...reveal} className="flex items-center gap-3 text-left">
-              <span className="grid size-11 place-items-center rounded-md bg-surface text-basil shadow-[var(--shadow-card)]">
-                <FileXls size={22} weight="duotone" aria-hidden />
+              <span className="grid size-12 place-items-center rounded-xl bg-surface text-basil shadow-[var(--shadow-card)]">
+                <FileXls size={24} weight="duotone" aria-hidden />
               </span>
               <span>
                 <span className="block max-w-[32ch] truncate text-[15px] font-medium text-ink">{file.name}</span>
@@ -114,11 +117,11 @@ export default function UploadForm() {
             </motion.div>
           ) : (
             <motion.div key="empty" {...reveal} className="flex flex-col items-center gap-3">
-              <span className="grid size-11 place-items-center rounded-md bg-surface text-basil shadow-[var(--shadow-card)] transition-[scale] duration-200 group-hover:scale-105">
+              <span className="grid size-12 place-items-center rounded-xl bg-basil text-canvas shadow-[var(--shadow-lift)] transition-[scale,translate] duration-300 ease-[var(--ease-out-expo)] group-hover:-translate-y-0.5 group-hover:scale-105">
                 <UploadSimple size={20} weight="bold" aria-hidden />
               </span>
               <span>
-                <span className="block text-[15px] font-medium text-ink">Drop the guest list here</span>
+                <span className="block text-[16px] font-medium text-ink">Drop the guest list here</span>
                 <span className="block text-[13px] text-ink-subtle">or click to choose an .xlsx file (up to 2 MB)</span>
               </span>
             </motion.div>

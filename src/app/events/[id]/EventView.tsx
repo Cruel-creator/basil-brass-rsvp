@@ -131,13 +131,13 @@ export default function EventView({ id }: { id: string }) {
           <div className="flex flex-wrap items-center gap-2.5">
             <StatusChip status={e.status} />
           </div>
-          <h1 className="mt-3 text-[32px] font-semibold leading-[1.1] tracking-[-0.03em] sm:text-[40px]">{e.name}</h1>
-          <p className="mt-3 flex flex-wrap gap-x-2 text-[13.5px] text-ink-subtle">
+          <h1 className="font-display mt-4 text-[36px] font-[450] leading-[1.04] tracking-[-0.025em] sm:text-[52px]">{e.name}</h1>
+          <p className="mt-4 flex flex-wrap gap-x-2 gap-y-1 text-[13.5px] text-ink-subtle">
             <span>Host {e.hostEmail}</span>
             <span aria-hidden>·</span>
-            <span className="tnum">{stats.replied} of {stats.guests} replied</span>
+            <span className="tnum"><b className="font-semibold text-ink">{stats.replied}</b> of {stats.guests} replied</span>
             <span aria-hidden>·</span>
-            <span className="tnum">{stats.emailsSent} emails sent</span>
+            <span className="tnum"><b className="font-semibold text-ink">{stats.emailsSent}</b> emails sent</span>
             <span aria-hidden>·</span>
             {closed ? (
               <span>Closed {fmtTime(e.closedAt, true)}</span>
@@ -170,17 +170,17 @@ export default function EventView({ id }: { id: string }) {
         </ul>
       )}
 
-      <div className="mt-8 grid items-start gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-        <div className="grid gap-6">
+      <div className="mt-9 grid items-start gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+        <div className="stagger grid gap-6">
           {report && <ReportCard report={report} capacity={e.capacity} />}
           <SeatMap plan={seatPlan} capacity={e.capacity} closed={closed} />
         </div>
-        <div className="lg:sticky lg:top-20">
+        <div className="animate-rise [animation-delay:120ms] lg:sticky lg:top-20">
           <Timeline items={timeline} />
         </div>
       </div>
 
-      <div className="mt-6">
+      <div className="mt-6 animate-rise [animation-delay:240ms]">
         <GuestTable guests={guests} closed={closed} />
       </div>
     </div>

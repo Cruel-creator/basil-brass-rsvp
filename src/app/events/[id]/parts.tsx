@@ -3,6 +3,7 @@
 import {
   Armchair,
   BellRinging,
+  CaretRight,
   ChatCircleText,
   Check,
   ClipboardText,
@@ -57,7 +58,7 @@ export function SeatMap({ plan, capacity, closed }: { plan: SeatParty[]; capacit
 
   const used = seated.length;
   const free = Math.max(0, capacity - used);
-  const seatSize = capacity > 80 ? "size-3.5" : "size-[22px]";
+  const seatSize = capacity > 80 ? "size-4" : capacity > 40 ? "size-[22px]" : "size-7";
 
   // Neighbouring parties alternate shade so each party reads as one block.
   const seatClass = (s: Seat) => {
@@ -70,13 +71,13 @@ export function SeatMap({ plan, capacity, closed }: { plan: SeatParty[]; capacit
     <section aria-labelledby="seats" className="panel p-5 sm:p-6">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
         <div>
-          <h2 id="seats" className="text-[15px] font-semibold tracking-[-0.01em]">
+          <h2 id="seats" className="card-title">
             {closed ? "Seating" : "Seats if RSVPs closed now"}
           </h2>
           <p className="mt-1 text-[13px] text-ink-subtle">VIPs first, then by reply time. A party always sits together.</p>
         </div>
         <p className="flex items-baseline gap-1.5 text-ink" aria-live="polite">
-          <span className="text-[34px] font-semibold leading-none tracking-[-0.03em] tnum">
+          <span className="font-display text-[42px] font-[450] leading-none tracking-[-0.03em] tnum">
             <SlidingNumber value={used} />
           </span>
           <span className="text-[15px] text-ink-subtle tnum">of {capacity} seats</span>
@@ -84,7 +85,7 @@ export function SeatMap({ plan, capacity, closed }: { plan: SeatParty[]; capacit
       </div>
 
       <div
-        className="mt-5 flex flex-wrap gap-1"
+        className="mt-6 flex flex-wrap gap-1.5"
         role="img"
         aria-label={`${used} of ${capacity} seats taken${waitlisted.length ? `, ${waitlisted.length} seats waitlisted` : ""}`}
       >
@@ -99,7 +100,7 @@ export function SeatMap({ plan, capacity, closed }: { plan: SeatParty[]; capacit
             title={`${s.party.firstName}${s.party.vip ? " (VIP)" : ""}`}
             className={cn(
               seatSize,
-              "rounded-[5px] transition-[opacity,box-shadow] duration-150",
+              "rounded-[6px] shadow-[inset_0_1px_0_rgb(255_255_255/0.22),0_1px_2px_rgb(19_32_26/0.18)] transition-[opacity,box-shadow,translate] duration-200 hover:-translate-y-0.5",
               seatClass(s),
               hover && hover !== s.party.guestCode && "opacity-30",
               hover === s.party.guestCode && "shadow-[0_0_0_2px_var(--color-surface),0_0_0_4px_var(--color-ink)]",
@@ -107,14 +108,14 @@ export function SeatMap({ plan, capacity, closed }: { plan: SeatParty[]; capacit
           />
         ))}
         {Array.from({ length: free }).map((_, i) => (
-          <span key={`free-${i}`} className={cn(seatSize, "rounded-[5px] bg-sunken shadow-[inset_0_0_0_1px_var(--color-hairline)]")} />
+          <span key={`free-${i}`} className={cn(seatSize, "rounded-[6px] bg-sunken shadow-[inset_0_0_0_1px_var(--color-hairline-strong)]")} />
         ))}
       </div>
 
       {waitlisted.length > 0 && (
         <div className="mt-4">
           <p className="text-[12.5px] font-medium text-wait">Waitlist, past capacity</p>
-          <div className="mt-2 flex flex-wrap gap-1">
+          <div className="mt-2 flex flex-wrap gap-1.5">
             {waitlisted.map((s) => (
               <span
                 key={s.key}
@@ -123,7 +124,7 @@ export function SeatMap({ plan, capacity, closed }: { plan: SeatParty[]; capacit
                 onMouseLeave={() => setHover(null)}
                 className={cn(
                   seatSize,
-                  "rounded-[5px] border border-dashed border-wait/60 bg-wait-soft transition-opacity duration-150",
+                  "rounded-[6px] border border-dashed border-wait/60 bg-wait-soft transition-opacity duration-150",
                   hover && hover !== s.party.guestCode && "opacity-30",
                 )}
               />
@@ -143,7 +144,7 @@ export function SeatMap({ plan, capacity, closed }: { plan: SeatParty[]; capacit
                 onFocus={() => setHover(p.guestCode)}
                 onBlur={() => setHover(null)}
                 className={cn(
-                  "flex h-8 items-center gap-2 rounded-md px-2.5 text-[12.5px] shadow-[var(--shadow-card)] transition-[box-shadow] duration-150",
+                  "flex h-8 items-center gap-2 rounded-full px-3 text-[12.5px] shadow-[var(--shadow-card)] transition-[box-shadow,translate] duration-200 hover:-translate-y-px",
                   p.status === "waitlisted" ? "bg-wait-soft text-wait" : "bg-surface text-ink",
                   hover === p.guestCode && "shadow-[var(--shadow-card-hover)]",
                 )}
@@ -198,10 +199,10 @@ const TONE: Record<TimelineItem["tone"], string> = {
 export function Timeline({ items }: { items: TimelineItem[] }) {
   return (
     <section aria-labelledby="activity" className="panel p-5 sm:p-6">
-      <h2 id="activity" className="text-[15px] font-semibold tracking-[-0.01em]">
+      <h2 id="activity" className="card-title">
         What happened
       </h2>
-      <ol className="relative mt-5 before:absolute before:bottom-4 before:left-[13px] before:top-4 before:w-px before:bg-hairline">
+      <ol className="relative mt-5 before:absolute before:bottom-4 before:left-[13px] before:top-4 before:w-px before:bg-[linear-gradient(var(--color-basil-tint),var(--color-hairline))]">
         <AnimatePresence initial={false}>
           {items.map((it) => {
             const Icon = ICONS[it.icon];
@@ -267,20 +268,25 @@ export function ReportCard({ report, capacity }: { report: NonNullable<EventView
 
   return (
     <section aria-labelledby="final" className="panel overflow-hidden">
-      <div className="flex flex-wrap items-start justify-between gap-4 p-5 sm:p-6">
-        <div>
-          <h2 id="final" className="text-[15px] font-semibold tracking-[-0.01em]">
+      <div className="relative flex flex-wrap items-end justify-between gap-4 overflow-hidden bg-basil-deep p-5 text-canvas sm:p-6">
+        <div
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(420px_220px_at_100%_0%,rgb(195_154_60/0.2),transparent_70%)]"
+          aria-hidden
+        />
+        <div className="relative">
+          <h2 id="final" className="card-title text-canvas">
             Final headcount
           </h2>
-          <p className="mt-1 text-[13px] text-ink-subtle">
+          <p className="mt-1.5 flex items-center gap-1.5 text-[13px] text-basil-tint">
+            {report.email?.status === "SENT" && <Check size={13} weight="bold" className="text-brass-bright" aria-hidden />}
             {report.email?.status === "SENT" ? `Emailed to the host at ${fmtTime(report.email.sentAt, true)}` : "Being emailed to the host"}
           </p>
         </div>
-        <div className="text-right">
-          <p className="text-[44px] font-semibold leading-none tracking-[-0.04em] text-basil-strong tnum">
+        <div className="relative text-right">
+          <p className="font-display flex justify-end text-[64px] font-[400] leading-[0.9] tracking-[-0.04em] text-canvas tnum">
             <SlidingNumber value={report.total} />
           </p>
-          <p className="mt-1 text-[12.5px] text-ink-subtle tnum">people incl. plus-ones · {capacity} seats</p>
+          <p className="mt-2 text-[12.5px] text-basil-tint tnum">people incl. plus-ones · {capacity} seats</p>
         </div>
       </div>
 
@@ -343,9 +349,7 @@ export function ReportCard({ report, capacity }: { report: NonNullable<EventView
         <details className="group border-t border-hairline">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-3.5 text-[13px] font-medium text-ink-muted hover:text-ink sm:px-6">
             <span>Exact email text · {report.email.subject}</span>
-            <span className="text-ink-subtle transition-[rotate] duration-200 group-open:rotate-90" aria-hidden>
-              ›
-            </span>
+            <CaretRight size={14} weight="bold" className="text-ink-subtle transition-[rotate] duration-200 group-open:rotate-90" aria-hidden />
           </summary>
           <div className="relative bg-canvas px-5 pb-5 pt-1 sm:px-6">
             <button type="button" onClick={copy} className="btn btn-quiet absolute right-5 top-2 min-h-8 px-2.5 text-[12.5px] sm:right-6">
@@ -361,6 +365,12 @@ export function ReportCard({ report, capacity }: { report: NonNullable<EventView
 
 /* ------------------------------------------------------------------ guest table */
 
+/** "Priya Kulkarni" -> "PK" */
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase() || "?";
+}
+
 /** "Nut allergy, Nut allergy, Vegan" -> "Nut allergy ×2, Vegan" */
 function dietarySummary(items: string[]): string {
   if (!items.length) return "—";
@@ -373,7 +383,7 @@ export function GuestTable({ guests, closed }: { guests: EventView["guests"]; cl
   return (
     <section aria-labelledby="guests" className="panel overflow-hidden">
       <div className="flex items-baseline justify-between p-5 pb-3 sm:px-6">
-        <h2 id="guests" className="text-[15px] font-semibold tracking-[-0.01em]">
+        <h2 id="guests" className="card-title">
           Guests
         </h2>
         <span className="text-[13px] text-ink-subtle tnum">
@@ -394,17 +404,30 @@ export function GuestTable({ guests, closed }: { guests: EventView["guests"]; cl
           </thead>
           <tbody>
             {guests.map((g) => (
-              <tr key={g.guestCode} className="border-b border-hairline transition-[background-color] duration-150 last:border-0 hover:bg-canvas">
+              <tr key={g.guestCode} className="border-b border-hairline transition-[background-color] duration-200 last:border-0 hover:bg-basil-soft/35">
                 <td className="px-5 py-3 sm:pl-6">
-                  <div className="flex items-center gap-2">
-                    <span className="font-medium text-ink">{g.name}</span>
-                    {g.vip && (
-                      <span className="inline-flex h-5 items-center gap-1 rounded-sm bg-brass-soft px-1.5 text-[11px] font-semibold text-brass">
-                        <Star size={10} weight="fill" aria-hidden /> VIP
-                      </span>
-                    )}
+                  <div className="flex items-center gap-3">
+                    <span
+                      className={cn(
+                        "grid size-9 shrink-0 place-items-center rounded-full text-[12.5px] font-semibold tracking-[0.01em]",
+                        g.vip ? "bg-brass-soft text-brass shadow-[inset_0_0_0_1.5px_var(--color-brass-bright)]" : "bg-basil-soft text-basil-strong",
+                      )}
+                      aria-hidden
+                    >
+                      {initials(g.name)}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="font-medium text-ink">{g.name}</span>
+                        {g.vip && (
+                          <span className="inline-flex h-5 items-center gap-1 rounded-full bg-brass-soft px-2 text-[11px] font-semibold text-brass">
+                            <Star size={10} weight="fill" aria-hidden /> VIP
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-0.5 text-[12px] text-ink-subtle">{g.email}</div>
+                    </div>
                   </div>
-                  <div className="mt-0.5 text-[12px] text-ink-subtle">{g.email}</div>
                 </td>
                 <td className="px-3 py-3">
                   <StatusChip status={closed && g.rsvp === "PENDING" ? "NO_REPLY" : g.rsvp} />

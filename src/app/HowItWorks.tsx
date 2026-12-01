@@ -1,62 +1,48 @@
-"use client";
-
-import { Armchair, ChatCircleDots, EnvelopeSimple, FileMagnifyingGlass, PaperPlaneTilt } from "@phosphor-icons/react";
-
 const STEPS = [
   {
-    icon: FileMagnifyingGlass,
     title: "Your file is checked first",
     text: "Missing sheets, empty lists, guests without an email or a missing host email stop the run. Nothing goes to guests, and you see exactly what to fix.",
   },
   {
-    icon: EnvelopeSimple,
     title: "Every guest is invited once",
     text: "They're asked if they're coming, who they're bringing and any dietary needs. Every subject starts with the event ID.",
   },
   {
-    icon: PaperPlaneTilt,
     title: "Silence gets two reminders, at most",
     text: "Unclear answers get one clarifying question. Anyone who declines or asks to be left alone is never emailed again.",
   },
   {
-    icon: Armchair,
     title: "Seats go VIPs first, then by reply time",
     text: "Plus-ones take seats too. Whoever doesn't fit is told clearly that they're on the waitlist.",
   },
   {
-    icon: ChatCircleDots,
     title: "The host gets one Final headcount",
     text: "Plus an escalation for any VIP who never replied. The caterer is never contacted.",
   },
 ];
 
+/** The five steps on the deep basil band: brass numerals carry the order, a hairline carries the flow. */
 export default function HowItWorks() {
   return (
-    <ol
-      className={[
-        "relative mt-6 grid gap-6",
-        // phones: vertical list with a line down the icons
-        "before:absolute before:bottom-3 before:left-[15px] before:top-3 before:w-px before:bg-hairline-strong",
-        // desktop: five columns with a line across the icons
-        "lg:grid-cols-5 lg:gap-8 lg:before:bottom-auto lg:before:left-4 lg:before:right-4 lg:before:top-4 lg:before:h-px lg:before:w-auto",
-      ].join(" ")}
-    >
-      {STEPS.map(({ icon: Icon, title, text }, i) => (
+    <ol className="relative mt-8 grid gap-x-8 gap-y-7 sm:grid-cols-2 lg:grid-cols-5">
+      {STEPS.map(({ title, text }, i) => (
         <li
           key={title}
-          className="relative grid animate-rise grid-cols-[32px_1fr] gap-4 lg:grid-cols-1 lg:gap-3"
-          style={{ animationDelay: `${i * 90}ms` }}
+          className="group relative animate-rise border-t border-basil-deep-line pt-5"
+          style={{ animationDelay: `${i * 80}ms` }}
         >
-          <span className="relative z-10 grid size-8 place-items-center rounded-md bg-surface text-basil shadow-[var(--shadow-card)]">
-            <Icon size={17} weight="duotone" aria-hidden />
+          <span
+            className="absolute -top-px left-0 h-px w-10 bg-brass-bright transition-[width] duration-500 ease-[var(--ease-out-expo)] group-hover:w-full"
+            aria-hidden
+          />
+          <span className="font-display block text-[34px] font-[400] italic leading-none text-brass-bright tnum" aria-hidden>
+            {i + 1}
           </span>
-          <div className="pt-1 lg:pt-0">
-            <h3 className="text-[14px] font-medium tracking-[-0.005em] text-ink">
-              <span className="mr-1.5 text-ink-subtle tnum">{i + 1}.</span>
-              {title}
-            </h3>
-            <p className="mt-1 max-w-[44ch] text-[13px] leading-relaxed text-ink-subtle">{text}</p>
-          </div>
+          <h3 className="mt-4 text-[15px] font-medium leading-snug tracking-[-0.005em] text-canvas">
+            <span className="sr-only">{i + 1}. </span>
+            {title}
+          </h3>
+          <p className="mt-2 max-w-[44ch] text-[13.5px] leading-relaxed text-basil-tint">{text}</p>
         </li>
       ))}
     </ol>

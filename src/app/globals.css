@@ -8,6 +8,8 @@
 @theme {
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, "SFMono-Regular", monospace;
+  /* Display voice: headlines and the numbers that matter. Geist stays the working face. */
+  --font-display: var(--font-fraunces), ui-serif, Georgia, serif;
 
   --color-canvas: #f6f7f4;
   --color-surface: #ffffff;
@@ -22,6 +24,9 @@
   --color-basil-strong: #22553d;
   --color-basil-soft: #e4efe8;
   --color-basil-tint: #c9dfd2;
+  /* The deep basil ground for the two moments that carry the brand: the flow and the final headcount. */
+  --color-basil-deep: #173b2a;
+  --color-basil-deep-line: rgb(201 223 210 / 0.16);
 
   --color-brass: #8f6519;
   --color-brass-bright: #c39a3c;
@@ -72,7 +77,12 @@
     touch-action: manipulation;
   }
   body {
-    background: var(--color-canvas);
+    /* A faint basil light from the top of the page, so the canvas isn't flat grey. */
+    background:
+      radial-gradient(1100px 520px at 50% -160px, rgb(44 106 77 / 0.09), rgb(44 106 77 / 0) 70%),
+      radial-gradient(700px 360px at 92% 4%, rgb(195 154 60 / 0.07), rgb(195 154 60 / 0) 70%),
+      var(--color-canvas);
+    background-repeat: no-repeat;
     color: var(--color-ink);
     font-family: var(--font-sans);
   }
@@ -111,10 +121,24 @@
   }
   .btn:active:not(:disabled) { scale: 0.96; }
   .btn:disabled { opacity: 0.45; cursor: not-allowed; }
-  .btn-primary { background: var(--color-basil); color: #fff; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), 0 1px 2px rgb(19 32 26 / 0.2); }
-  .btn-primary:hover:not(:disabled) { background: var(--color-basil-strong); }
+  .btn { transition-property: scale, translate, background-color, box-shadow, color, opacity; }
+  .btn-primary { background: var(--color-basil); color: #fff; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 1px 2px rgb(19 32 26 / 0.2), 0 4px 12px -4px rgb(34 85 61 / 0.45); }
+  .btn-primary:hover:not(:disabled) { background: var(--color-basil-strong); translate: 0 -1px; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 2px 4px rgb(19 32 26 / 0.18), 0 10px 22px -8px rgb(34 85 61 / 0.55); }
+  .btn-primary:active:not(:disabled) { translate: 0 0; }
   .btn-quiet { background: var(--color-surface); color: var(--color-ink); box-shadow: var(--shadow-card); }
   .btn-quiet:hover:not(:disabled) { box-shadow: var(--shadow-card-hover); }
 
   .tnum { font-variant-numeric: tabular-nums; }
+
+  /* Display serif: optical size follows the rendered size; a little softness suits the brand. */
+  .font-display { font-family: var(--font-display); font-optical-sizing: auto; font-variation-settings: "SOFT" 30; }
+
+  /* Card titles share one voice. */
+  .card-title { font-family: var(--font-display); font-optical-sizing: auto; font-variation-settings: "SOFT" 30; font-size: 20px; font-weight: 500; letter-spacing: -0.015em; line-height: 1.2; color: var(--color-ink); }
+
+  /* Event page sections arrive in a short sequence: the one authored entrance. */
+  .stagger > * { animation: var(--animate-rise); }
+  .stagger > *:nth-child(2) { animation-delay: 70ms; }
+  .stagger > *:nth-child(3) { animation-delay: 140ms; }
+  .stagger > *:nth-child(4) { animation-delay: 210ms; }
 }
